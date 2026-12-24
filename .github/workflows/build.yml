@@ -9,18 +9,9 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Build
         run: swiftc -O -o Lidless main.swift
       - name: Self-test
         run: ./Lidless --self-test
-
-
-
-
-
-
-
-
-
-
-
