@@ -1,0 +1,26 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: swiftc -O -o Lidless main.swift
+      - name: Self-test
+        run: ./Lidless --self-test
+
+
+
+
+
+
+
+
+
+
+
