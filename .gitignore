@@ -1,3 +1,10 @@
-*.app
 .DS_Store
-build/
+*.app
+/build/
+/generated_images/
+/Lidless
+/Lidless-*.dmg
+/.archive/
+
+# The Homebrew tap is maintained in its own repository.
+/homebrew-tap/

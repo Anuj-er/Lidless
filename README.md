@@ -1,73 +1,48 @@
 <p align="center">
-  <img src="assets/logo.svg" width="150" alt="Lidless logo — a very awake coffee cup">
+  <img src="assets/logo.svg" width="104" alt="Lidless coffee cup">
 </p>
 
 <h1 align="center">Lidless</h1>
 
 <p align="center">
-  <b>Your Mac, but it refuses to nap.</b><br>
-  A tiny native menu-bar app that keeps your Mac awake with the lid closed —<br>
-  so downloads, renders, builds and agents finish while you walk away.
+  <strong>Close the lid. Let the job finish.</strong><br>
+  Keep your Mac awake for a download, a build, or as long as an app is running.
 </p>
 
 <p align="center">
-  <img alt="Platform" src="https://img.shields.io/badge/platform-macOS%2013%2B-black">
-  <img alt="Swift" src="https://img.shields.io/badge/Swift-single%20file-orange">
-  <img alt="Size" src="https://img.shields.io/badge/size-under%201%20MB-brightgreen">
-  <img alt="Dependencies" src="https://img.shields.io/badge/dependencies-zero-blue">
-  <img alt="License" src="https://img.shields.io/badge/license-MIT-lightgrey">
+  <a href="https://github.com/Anuj-er/Lidless/releases/latest"><strong>Download for macOS</strong></a>
+  · <a href="#homebrew">Install with Homebrew</a>
+  · <a href="#one-time-setup">First launch</a>
+  · <a href="#troubleshooting">Troubleshooting</a>
 </p>
 
 <p align="center">
-  <a href="#install">Install</a> ·
-  <a href="#features">Features</a> ·
-  <a href="#how-it-works">How it works</a> ·
-  <a href="#honest-warnings">Warnings</a> ·
-  <a href="#uninstall">Uninstall</a>
+  <img src="assets/screenshots/lidless-normal.png" width="260" alt="Lidless in light mode with normal sleep and battery guard enabled">
+  &nbsp;
+  <img src="assets/screenshots/lidless-timer.png" width="260" alt="Lidless in dark mode with a two-hour timer counting down">
 </p>
 
----
+Lidless lives in the macOS menu bar. Click the cup, choose a duration, and
+leave your Mac on a hard, ventilated surface. When the timer ends, Lidless
+restores normal sleep and checks that macOS accepted the change.
 
-## Why
+**macOS 13 or later** · Apple silicon and Intel · Native Swift and SwiftUI ·
+No account, analytics, or network calls from the app · [MIT license](LICENSE)
 
-You close the lid. macOS sleeps. Your 40 GB download dies, your render dies,
-your long-running agent dies. The fixes are remembering terminal commands
-like it's 2009, or installing a heavy app to flip one switch.
-
-Lidless is that switch — one light Swift file, no Electron, no account,
-no tracking, no "Pro" tier. It flips the switch and minds its business.
-
-## Features
-
-- **Animated menu-bar cup** — steam rising in your macOS accent colour when
-  awake, quiet `Zzz` when normal sleep is on. Right-click for quick timers.
-- **Compact native popover** — follows your system appearance and accent
-  colour, settings tucked away until you want them, hover any control for
-  an explanation.
-- **Timer slider** — Off, 30m, 1h, 2h, 4h, 8h or ∞. Drag, click a label,
-  or use arrow keys. Sleep restores itself when time runs out, with a
-  heads-up notification before it does.
-- **Fully custom shortcut** — click the shortcut button, press any key
-  combination. Default `⌃⌥S`. Works from any app.
-- **Battery guard** — below 20% and unplugged, normal sleep is restored
-  automatically. Live battery percentage shown in the panel.
-- **Dim on lid close** — close the lid in awake mode and brightness drops
-  to fully black for maximum energy saving; open it and your exact
-  previous brightness returns.
-- **Watch an app** — keep awake while a chosen app runs; sleep restores
-  when that app quits.
-- **Sleep display now** — screen off instantly, Mac stays awake.
-- **Launch at login**, optional toggle sound, and a quiet weekly stat:
-  "Awake 6.2h this week".
-- **Honest state** — the app verifies the real power setting after every
-  change and tells you if macOS disagrees. Quitting always restores
-  normal sleep.
+> [!WARNING]
+> An awake Mac can get hot with the lid closed. Select **Off** and confirm
+> **Normal sleep** before putting it in a bag. Battery guard cannot prevent overheating.
 
 ## Install
 
-Requires macOS 13+ and Xcode Command Line Tools (`xcode-select --install`).
+Choose one method. If you already have Lidless, quit the running copy first.
+Running two copies can cause one to undo the other's sleep settings.
 
 ### Homebrew
+
+Homebrew builds Lidless from source with Apple's Command Line Tools.
+Full Xcode is optional. If the tools are missing, run `xcode-select --install`
+and finish the installation before continuing.
 
 ```bash
 brew tap anuj-er/tap
@@ -75,78 +50,144 @@ brew trust anuj-er/tap
 brew install lidless
 ```
 
-`brew trust` allows Homebrew to load everything in this third-party tap.
-After installation, run `brew info lidless` for the one-time `pmset` setup
-and launch command.
+The trust command covers the entire [third-party tap](https://github.com/Anuj-er/homebrew-tap).
+To trust only this formula, replace the second line with
+`brew trust --formula anuj-er/tap/lidless`.
+
+Complete the [one-time setup](#one-time-setup), then launch the Homebrew copy.
+
+```bash
+open "$(brew --prefix lidless)/Lidless.app"
+```
+
+### Download the DMG
+
+1. Download **Lidless-2.0.0.dmg** from the [v2.0.0 release](https://github.com/Anuj-er/Lidless/releases/tag/v2.0.0) or get the [latest release](https://github.com/Anuj-er/Lidless/releases/latest).
+2. Open the disk image, drag **Lidless** to **Applications**, and eject the image.
+3. Complete the [one-time setup](#one-time-setup), then open **Lidless** from Applications.
+
+The DMG contains a universal, ad-hoc signed app. It is not notarized.
+If macOS blocks the first launch, verify the download came from this project.
+Use **Control-click → Open** where available, or follow
+[Apple's guidance for opening a trusted app](https://support.apple.com/en-us/102445).
+Leave Gatekeeper enabled.
 
 ### Build from source
+
+In this source folder, open Terminal and run the commands below. Use Apple's
+Command Line Tools and run the installer as your normal macOS account.
+
+```bash
+./scripts/install.sh
+open "$HOME/Applications/Lidless.app"
+```
+
+The [installer](scripts/install.sh) builds and tests the app before installing it in
+`~/Applications`. It asks for administrator authorization to set up the sleep
+permission if the rule is missing. Review [Security](docs/SECURITY.md) before running it.
+To build and run the self-tests without installing anything, use `./scripts/build.sh --check`.
+
+<details>
+<summary>Get a fresh copy of the published source</summary>
+
+Use a recent Git with SHA-256 repository support.
 
 ```bash
 git clone https://github.com/Anuj-er/Lidless.git
 cd Lidless
-./install.sh
-open ~/Applications/Lidless.app
 ```
 
-The installer builds the app into `~/Applications` and asks for your
-password **once** to add a narrowly-scoped sudoers rule (details below).
-Look for the coffee cup in your menu bar. Click it. That's the manual.
+You can also download the [source ZIP](https://github.com/Anuj-er/Lidless/archive/refs/heads/main.zip).
+Check the installer in the revision you downloaded. Earlier versions grant
+broader access to power settings.
 
-## How it works
+</details>
 
-macOS already has the switch; Apple hid it in the basement:
+## One-time setup
+
+Lidless changes a **system-wide** power setting. The menu-bar app needs permission
+to run two specific `pmset` commands without prompting for a password each time.
+Homebrew and the DMG leave this step to you. If the source installer already
+configured access, skip this section.
+
+1. Run `id -un` in Terminal to find your macOS account name.
+2. Use `sudo visudo -f /etc/sudoers.d/lidless` to edit the dedicated rule.
+3. Replace `YOUR_USERNAME` below with your account name. Save the following as **one line**.
+
+```sudoers
+YOUR_USERNAME ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1
+```
+
+Check the file with `sudo visudo -cf /etc/sudoers.d/lidless`. Resolve any errors
+before using the app. If you previously followed the v2.0.0 Homebrew caveats,
+see [existing permissions](docs/SECURITY.md#existing-permissions) before editing.
+On a managed Mac, ask your administrator to review the rule.
+
+## Using Lidless
+
+Click the **cup** in the menu bar. For a first run, choose **30m**, check
+that the countdown starts, then choose **Off** and confirm **Normal sleep**.
+A steaming cup means awake mode is active. Right-click the cup for quick timers.
+
+| What you want | What to do |
+| --- | --- |
+| Finish a long download | Choose **30m**, **1h**, **2h**, **4h**, or **8h**. With notifications enabled, use **+1 hour** on the five-minute warning to extend the deadline. |
+| Stay awake until you decide | Turn on **Keep awake**, select **∞**, or press **Control + Option + S**. Toggle again to restore sleep. |
+| Stay awake until an app quits | Open **Settings → Watch an app** and pick a running app. Closing its last window may leave the app running. **Stop watching** clears the watch. Choose **Off** to end awake mode immediately. |
+| Save power while working | Choose **Sleep display now** to turn off the screen. **Dim on lid close** lowers brightness on supported displays and restores it on reopening while awake mode is active. |
+| Protect the battery | Leave **Battery guard** on. Below 20% on battery power, it attempts to restore normal sleep and blocks new sessions. |
+| Change the shortcut | Click **Settings → Shortcut** and press a key with a modifier. Press **Escape** to cancel. |
+
+Settings also include **Launch at login**, **Toggle sound**, and a local
+awake-time counter. Notifications are optional. Timers still work without them.
+
+## Troubleshooting
+
+**The app opened but there is no window.** Look for the cup in the menu bar.
+Lidless runs without a Dock icon.
+
+**The switch will not stay on.** Check the battery level, expand **Settings**
+for the reported error, and verify the [permission rule](#one-time-setup).
+You can read the current setting without changing it.
 
 ```bash
-sudo pmset -a disablesleep 1   # stays awake, lid closed or not
-sudo pmset -a disablesleep 0   # back to normal
+/usr/bin/pmset -g | grep SleepDisabled
 ```
 
-Lidless is a cup-shaped button for exactly that. Changing power
-settings needs admin rights, so the installer adds one rule:
+`0` means macOS can sleep normally. `1` means sleep is disabled.
+If the line is missing, the state is unknown.
 
-```
-your-username ALL=(root) NOPASSWD: /usr/bin/pmset
-```
-
-That allows **only** `pmset` — not general sudo, not anything else.
-Don't trust it? Read `install.sh` before running it. It's short.
-Reading install scripts is a love language.
-
-Everything else is plain system APIs: IOKit for battery, lid state and
-brightness, Carbon hotkeys for the shortcut, SwiftUI for the panel.
-No network calls. No analytics. No dependencies.
-
-## Honest warnings
-
-- **Heat is real.** A Mac working hard with the lid closed gets warm.
-  Don't run renders in a backpack.
-- **Battery is real.** Awake mode + unplugged + forgotten = dead Mac.
-  The battery guard and timers exist so this doesn't happen.
-- The app is ad-hoc signed, not notarized (that needs a paid Apple
-  Developer account), so build-from-source is the recommended install.
-
-## Uninstall
+**Sleep stayed disabled after a crash or force quit.** First select **Off**
+in Lidless. If the app is unavailable, restore normal sleep in Terminal
+and verify that the result is `0`.
 
 ```bash
-./uninstall.sh
+sudo /usr/bin/pmset -a disablesleep 0
+/usr/bin/pmset -g | grep SleepDisabled
 ```
 
-Restores normal sleep, removes the app and the sudoers rule.
+**Homebrew asks for full Xcode.** Run `brew update` and check
+`brew info anuj-er/tap/lidless`. The current formula builds with the Command Line
+Tools. If Git reports mismatched hash algorithms while cloning the app source,
+download the [source archive](https://github.com/Anuj-er/Lidless/archive/refs/heads/main.zip) instead.
 
-## Contributing
+## Update or uninstall
 
-Found a bug? Open an issue. Want a feature? Keep it light — if a change
-adds a dependency or a second file, it needs a very good reason.
-The whole app is `main.swift`; read it in one sitting.
+Turn off **Launch at login** before uninstalling. Choose **Off**, confirm
+**Normal sleep**, then choose **Quit Lidless** before replacing or removing the app.
 
-## License
+| Installation | Update | Uninstall |
+| --- | --- | --- |
+| Homebrew | `brew update && brew upgrade lidless` | `brew uninstall lidless` |
+| DMG | Replace the app with the latest download | Move `/Applications/Lidless.app` to the Trash |
+| Source | Run `./scripts/install.sh` from updated source | Run `./scripts/uninstall.sh` from this folder |
 
-MIT. Do whatever you want with it. If it saves your download at 3 a.m.,
-payment is accepted in the form of you going to sleep yourself.
+All three methods share one permission file. After removing the **last**
+copy, [review and remove the rule](docs/SECURITY.md#remove-access) if it belongs
+only to Lidless.
 
----
+## Project
 
-<p align="center">
-  Made with coffee and spite toward premature sleep.<br>
-  <i>Lidless: because your Mac can rest when the job is done.</i>
-</p>
+[Source code](main.swift) · [Contributing](docs/CONTRIBUTING.md) ·
+[Changelog](docs/CHANGELOG.md) · [Security](docs/SECURITY.md) ·
+[Release guide](docs/RELEASING.md) · [Report a bug](https://github.com/Anuj-er/Lidless/issues)

@@ -1,18 +1,30 @@
 name: Build
-
 on:
   push:
+    branches: [main]
   pull_request:
+    branches: [main]
+
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: macos-15
+    timeout-minutes: 15
     steps:
-      - name: Download source
+      - name: Download the source under test
+        env:
+          SOURCE_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          curl -sL https://github.com/Anuj-er/Lidless/archive/refs/heads/main.tar.gz -o /tmp/src.tgz
-          tar xzf /tmp/src.tgz --strip-components=1
-      - name: Build
-        run: swiftc -O -o Lidless main.swift
-      - name: Self-test
-        run: ./Lidless --self-test
+          curl -fsSL --retry 3 "https://github.com/$SOURCE_REPO/archive/$SOURCE_SHA.tar.gz" -o "$RUNNER_TEMP/source.tgz"
+          tar xzf "$RUNNER_TEMP/source.tgz" --strip-components=1
+      - name: Build, verify the signature and run self-tests
+        run: bash scripts/build.sh --check
+      - name: Build and verify the universal disk image
+        run: bash scripts/make-dmg.sh

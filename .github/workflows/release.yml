@@ -5,27 +5,58 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to attach DMG to"
+        description: "Published release tag, for example v2.0.0"
         required: true
-        default: "v2.0.0"
+        type: string
+
 permissions:
   contents: write
+
+concurrency:
+  group: dmg-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
 jobs:
   dmg:
     runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
-      - name: Download source
+      - name: Download the tagged source
         run: |
-          curl -sL https://github.com/Anuj-er/Lidless/archive/refs/heads/main.tar.gz -o /tmp/src.tgz
-          tar xzf /tmp/src.tgz --strip-components=1
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$TAG.tar.gz" -o "$RUNNER_TEMP/source.tgz"
+          tar xzf "$RUNNER_TEMP/source.tgz" --strip-components=1
+          # v2.0.0 predates the packaging script, app icon and Finder artwork.
+          if [[ "$TAG" == v2.0.0 && ! -f scripts/make-dmg.sh && ! -f make-dmg.sh ]]; then
+            curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/archive/$GITHUB_SHA.tar.gz" -o "$RUNNER_TEMP/tools.tgz"
+            tar xzf "$RUNNER_TEMP/tools.tgz" --strip-components=1 \
+              --include '*/scripts/make-dmg.sh' --include '*/assets/AppIcon.icns' \
+              --include '*/assets/dmg/*'
+            # Backport the optional Bool fix from 495dbdb for newer Swift compilers.
+            sed -i '' -e 's/case false:/case .some(false):/' -e 's/case true:/case .some(true):/' main.swift
+          fi
       - name: Build DMG
         run: |
-          TAG="${{ github.event.release.tag_name || inputs.tag }}"
-          VERSION="${TAG#v}"
-          bash make-dmg.sh "$VERSION"
-          echo "TAG=$TAG" >> "$GITHUB_ENV"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          script=scripts/make-dmg.sh
+          if [[ ! -f "$script" ]]; then script=make-dmg.sh; fi
+          bash "$script" "${TAG#v}"
+          image="Lidless-${TAG#v}.dmg"
+          if [[ -f "build/$image" ]]; then image="build/$image"; fi
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+      - name: Verify the mounted installer
+        run: |
+          volume=$(mktemp -d)
+          hdiutil attach -readonly -nobrowse -mountpoint "$volume" "$IMAGE"
+          trap 'hdiutil detach "$volume"' EXIT
+          test "$(readlink "$volume/Applications")" = /Applications
+          test -s "$volume/.DS_Store"
+          cmp assets/dmg/background.tiff "$volume/.background.tiff"
+          cmp assets/AppIcon.icns "$volume/.VolumeIcon.icns"
+          cmp assets/AppIcon.icns "$volume/Lidless.app/Contents/Resources/AppIcon.icns"
+          codesign --verify --deep --strict --verbose "$volume/Lidless.app"
       - name: Attach DMG to release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" "Lidless-$VERSION.dmg" --clobber --repo Anuj-er/Lidless
+        run: gh release upload "$TAG" "$IMAGE" --clobber --repo "$GITHUB_REPOSITORY"
