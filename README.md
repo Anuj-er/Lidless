@@ -67,6 +67,20 @@ no tracking, no "Pro" tier. It flips the switch and minds its business.
 
 Requires macOS 13+ and Xcode Command Line Tools (`xcode-select --install`).
 
+### Homebrew
+
+```bash
+brew tap anuj-er/tap
+brew trust anuj-er/tap
+brew install lidless
+```
+
+`brew trust` allows Homebrew to load everything in this third-party tap.
+After installation, run `brew info lidless` for the one-time `pmset` setup
+and launch command.
+
+### Build from source
+
 ```bash
 git clone https://github.com/Anuj-er/Lidless.git
 cd Lidless
