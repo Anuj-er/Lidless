@@ -3,11 +3,10 @@ class Lidless < Formula
   homepage "https://github.com/Anuj-er/Lidless"
   url "https://github.com/Anuj-er/Lidless/archive/refs/tags/v2.0.0.tar.gz"
   version "2.0.0"
-  sha256 "REPLACE_WITH_TARBALL_SHA256"
+  sha256 "c971f1dca51d50853db36635d5c19cb222c125bbc87a0dcac60459add1a0e020"
   license "MIT"
 
   depends_on :macos
-  depends_on xcode: ["15.0", :build]
 
   def install
     system "swiftc", "-O", "main.swift", "-o", "Lidless"
