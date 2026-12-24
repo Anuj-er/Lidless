@@ -8,9 +8,10 @@ jobs:
   build:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
+      - name: Download source
+        run: |
+          curl -sL https://github.com/Anuj-er/Lidless/archive/refs/heads/main.tar.gz -o /tmp/src.tgz
+          tar xzf /tmp/src.tgz --strip-components=1
       - name: Build
         run: swiftc -O -o Lidless main.swift
       - name: Self-test
