@@ -472,8 +472,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
     var summary: String {
         switch awake {
         case nil: return "Sleep state unknown"
-        case false: return batteryPercent.map { "Normal sleep · battery \($0)%" } ?? "Normal sleep"
-        case true:
+        case .some(false): return batteryPercent.map { "Normal sleep · battery \($0)%" } ?? "Normal sleep"
+        case .some(true):
             if let session {
                 if session.end <= Date() { return "Awake • timer expired" }
                 return "Awake until \(session.end.formatted(date: .omitted, time: .shortened))"
