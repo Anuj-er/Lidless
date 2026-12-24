@@ -34,7 +34,11 @@ echo "💿 Packaging DMG..."
 STAGE="$BUILD/stage"; mkdir -p "$STAGE"
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "Lidless" -srcfolder "$STAGE" -ov -format UDZO "Lidless-$VERSION.dmg"
+for i in 1 2 3 4 5; do
+  hdiutil create -volname "Lidless" -srcfolder "$STAGE" -ov -format UDZO "Lidless-$VERSION.dmg" && break
+  echo "hdiutil busy, retry $i..."; sleep 5
+done
+test -f "Lidless-$VERSION.dmg"
 shasum -a 256 "Lidless-$VERSION.dmg"
 echo "✅ Lidless-$VERSION.dmg ready"
 echo "Note: first launch needs right-click > Open (ad-hoc signed, not notarized),"
