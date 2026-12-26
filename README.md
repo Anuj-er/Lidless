@@ -12,7 +12,7 @@
 <p align="center">
   <a href="#installation"><strong>Install with Homebrew</strong></a> ·
   <a href="https://github.com/Anuj-er/Lidless/releases/latest">Download for macOS</a> ·
-  <a href="#one-time-setup">First launch</a> ·
+  <a href="#first-launch">First launch</a> ·
   <a href="docs/PRIVACY.md">Privacy</a> ·
   <a href="docs/SUPPORT.md">Support</a>
 </p>
@@ -49,10 +49,29 @@ Already installed? Quit Lidless, then run `brew update && brew upgrade lidless`.
 2. Open the DMG, drag **Lidless** to **Applications**, then eject the disk.
 3. Open **Lidless** from Applications.
 
-The app is ad-hoc signed and hasn’t been notarized by Apple. If macOS blocks it,
-verify the download and follow [Apple’s instructions](https://support.apple.com/en-us/102445).
+## First launch
 
-## One-time setup
+If Lidless opens normally, skip to [sleep access setup](#one-time-setup).
+
+The app in the DMG is ad-hoc signed and hasn’t been notarized by Apple. If macOS can’t
+verify the developer, first [check the download](docs/SECURITY.md). Only
+continue if you trust the copy. **Stop if macOS reports malware or damage.**
+
+After trying to open Lidless, go to **System Settings → Privacy & Security**.
+Scroll down to **Security**, find **Lidless** and click **Open Anyway**.
+Confirm when prompted. The **Known Developers** menu affects all apps and
+is separate from the exception for Lidless.
+
+<p align="center">
+  <img src="assets/first-launch.gif" width="680" alt="Lidless first launch. Dismiss the verification alert, find Lidless in Privacy &amp; Security, choose Open Anyway and confirm.">
+</p>
+
+<p align="center">
+  <a href="https://raw.githubusercontent.com/Anuj-er/Lidless/main/assets/Lidless-First-Launch.mp4"><strong>Download the walkthrough</strong> (MP4, 32 seconds, 2.9 MB)</a> ·
+  <a href="https://support.apple.com/en-us/102445">Apple’s safety guidance</a>
+</p>
+
+### One-time setup
 
 **Lidless handles setup inside the app.** No Terminal commands or configuration files are needed for this step.
 
