@@ -1,7 +1,7 @@
-name: Build
+name: Build DMG
 on:
   push:
-    branches: [main, v2.1]
+    branches: [main]
   pull_request:
     branches: [main]
 
@@ -14,6 +14,7 @@ permissions:
 
 jobs:
   build:
+    name: Test and package for Apple silicon and Intel
     runs-on: macos-15
     timeout-minutes: 15
     steps:
@@ -26,9 +27,41 @@ jobs:
           tar xzf "$RUNNER_TEMP/source.tgz" --strip-components=1
       - name: Build, verify the signature and run self-tests
         run: bash scripts/build.sh --check
-      - name: Build and verify the universal disk image
+      - name: Build and mount the universal DMG
         run: |
           bash scripts/make-dmg.sh
           bash scripts/verify-dmg.sh build/Lidless-*.dmg
       - name: Verify updater packaging and reject modified updates
         run: bash scripts/test-updates.sh --mount
+      - name: Identify the verified preview
+        if: github.event_name == 'push'
+        id: preview
+        run: |
+          set -euo pipefail
+          images=(build/Lidless-*.dmg)
+          [[ ${#images[@]} == 1 && -f "${images[0]}" ]]
+          image="${images[0]%.dmg}-preview-${GITHUB_SHA:0:8}.dmg"
+          mv "${images[0]}" "$image"
+          echo "path=$image" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(shasum -a 256 "$image" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+      - name: Save the DMG for 14 days
+        if: github.event_name == 'push'
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.preview.outputs.path }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - name: Link the download and checksum
+        if: github.event_name == 'push'
+        env:
+          DOWNLOAD: ${{ steps.upload.outputs.artifact-url }}
+          SHA256: ${{ steps.preview.outputs.sha256 }}
+        run: |
+          {
+            echo "### [Download the Lidless preview]($DOWNLOAD)"
+            echo "Universal macOS DMG · Ad-hoc signed · No notarization or automatic updates"
+            echo
+            echo "SHA-256 \`$SHA256\`"
+          } >> "$GITHUB_STEP_SUMMARY"

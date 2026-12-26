@@ -105,10 +105,17 @@ After removing the last copy, [remove its permission rule](docs/SECURITY.md#remo
 </details>
 
 <details>
-<summary><strong>Build v2.1 from source</strong></summary>
+<summary><strong>Try the v2.1 preview</strong></summary>
 
 The main branch includes guided setup, crash recovery and thermal protection.
-These changes are unreleased. Quit any running copy, unpack the
+Quit any running copy before testing the preview.
+
+**Download the preview.** Sign in to GitHub, open the latest successful
+[Build DMG run on main](https://github.com/Anuj-er/Lidless/actions/workflows/build.yml?query=branch%3Amain+event%3Apush)
+and download the DMG under **Artifacts**. Previews are available for 14 days.
+They are ad-hoc signed, aren’t notarized, and have no automatic updates.
+
+**Build it yourself.** Unpack the
 [source ZIP](https://github.com/Anuj-er/Lidless/archive/refs/heads/main.zip)
 and run the following from the project folder.
 

@@ -1,68 +1,98 @@
-name: Release DMG
+name: Publish release DMG
 on:
   release:
     types: [published]
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: "Latest stable release tag, for example v2.1.0"
-        required: true
-        type: string
 
 permissions:
   contents: write
+
 concurrency:
   group: release-dmg
   cancel-in-progress: false
 
 jobs:
   dmg:
-    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    name: Package the published stable release
+    if: "!github.event.release.prerelease && github.event.release.tag_name != 'v2.0.0'"
     runs-on: macos-15
     environment: distribution
     timeout-minutes: 45
     env:
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      TAG: ${{ github.event.release.tag_name }}
+      RELEASE_ID: ${{ github.event.release.id }}
     steps:
-      - name: Check release and download the tagged source
+      - name: Verify release and download the exact tagged commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$TAG" != v2.0.0 ]] || exit 1
-          [[ "$GITHUB_REF" == "refs/tags/$TAG" ]] || { echo "Run from the release tag."; exit 1; }
-          latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
-          [[ "$latest" == "$TAG" ]] || { echo "Expected the latest stable release."; exit 1; }
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || "$GITHUB_REF" != "refs/tags/$TAG" || "$TAG" == v2.0.0 ]]; then
+            echo "::error::Expected a new vX.Y.Z release and its matching tag."
+            exit 1
+          fi
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest")
+          if [[ "$(jq -r .id <<< "$latest")" != "$RELEASE_ID" || "$(jq -r .tag_name <<< "$latest")" != "$TAG" ]]; then
+            echo "::error::Only the latest stable release can receive a DMG."
+            exit 1
+          fi
+          if jq -e --arg file "Lidless-${TAG#v}.dmg" '.assets | any(.name == $file or .name == "appcast.xml")' <<< "$latest" >/dev/null; then
+            echo "::error::Release assets already exist. Verify the existing files before retrying."
+            exit 1
+          fi
           curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/archive/$GITHUB_SHA.tar.gz" -o "$RUNNER_TEMP/source.tgz"
           tar xzf "$RUNNER_TEMP/source.tgz" --strip-components=1
           test -f scripts/release.sh
-      - name: Prepare temporary distribution credentials
+      - name: Select signing method and prepare credentials
+        id: signing
         env:
-          CERT_P12: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
-          CERT_PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
-          API_KEY: ${{ secrets.NOTARY_KEY_BASE64 }}
-          KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
-          ISSUER: ${{ secrets.NOTARY_ISSUER }}
-          UPDATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          DEVELOPER_ID_APPLICATION: ${{ vars.DEVELOPER_ID_APPLICATION }}
+          SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          DEVELOPER_ID_PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
+          NOTARY_KEY_BASE64: ${{ secrets.NOTARY_KEY_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
           set -euo pipefail
-          : "${CERT_P12:?Missing certificate}" "${API_KEY:?Missing notary key}" "${UPDATE_KEY:?Missing update key}"
+          fields=(DEVELOPER_ID_APPLICATION SPARKLE_PUBLIC_KEY DEVELOPER_ID_P12_BASE64
+                  DEVELOPER_ID_PASSWORD NOTARY_KEY_BASE64 NOTARY_KEY_ID NOTARY_ISSUER SPARKLE_PRIVATE_KEY)
+          missing=()
+          for field in "${fields[@]}"; do
+            if [[ -z "${!field:-}" ]]; then missing+=("$field"); fi
+          done
+          if [[ ${#missing[@]} == ${#fields[@]} ]]; then
+            echo "mode=adhoc" >> "$GITHUB_OUTPUT"
+            echo "::notice::Ad-hoc signing. macOS may warn users because this build is not notarized."
+            exit 0
+          elif [[ ${#missing[@]} != 0 ]]; then
+            echo "::error::Incomplete signing configuration. Missing ${missing[*]}. See docs/RELEASING.md."
+            exit 1
+          fi
+          echo "mode=developer-id" >> "$GITHUB_OUTPUT"
           umask 077
           cd "$RUNNER_TEMP"
-          printf '%s' "$CERT_P12" | base64 -D > developer.p12
-          printf '%s' "$API_KEY" | base64 -D > notary.p8
-          printf '%s' "$UPDATE_KEY" > sparkle.key
+          printf '%s' "$DEVELOPER_ID_P12_BASE64" | base64 -D > developer.p12
+          printf '%s' "$NOTARY_KEY_BASE64" | base64 -D > notary.p8
+          printf '%s' "$SPARKLE_PRIVATE_KEY" > sparkle.key
           password=$(openssl rand -hex 32)
           echo "::add-mask::$password"
           keychain="$RUNNER_TEMP/distribution.keychain-db"
           security create-keychain -p "$password" "$keychain"
           security set-keychain-settings -lut 3600 "$keychain"
           security unlock-keychain -p "$password" "$keychain"
-          security import developer.p12 -k "$keychain" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security import developer.p12 -k "$keychain" -P "$DEVELOPER_ID_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
           security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
-          xcrun notarytool store-credentials LidlessCI --keychain "$keychain" --key notary.p8 --key-id "$KEY_ID" --issuer "$ISSUER"
+          xcrun notarytool store-credentials LidlessCI --keychain "$keychain" --key notary.p8 --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
           rm -f developer.p12 notary.p8
+      - name: Build the ad-hoc signed DMG without an updater
+        if: steps.signing.outputs.mode == 'adhoc'
+        env:
+          LIDLESS_OUTPUT_DIR: build/release
+        run: bash scripts/make-dmg.sh "${TAG#v}"
       - name: Sign, notarize, staple and generate signed updates
+        if: steps.signing.outputs.mode == 'developer-id'
         env:
           LIDLESS_DEVELOPER_ID: ${{ vars.DEVELOPER_ID_APPLICATION }}
           LIDLESS_NOTARY_PROFILE: LidlessCI
@@ -75,12 +105,30 @@ jobs:
         if: always()
         run: |
           rm -f "$RUNNER_TEMP"/{developer.p12,notary.p8,sparkle.key}
-          security delete-keychain "$RUNNER_TEMP/distribution.keychain-db" || true
+          if [[ -f "$RUNNER_TEMP/distribution.keychain-db" ]]; then
+            security delete-keychain "$RUNNER_TEMP/distribution.keychain-db"
+          fi
       - name: Verify mounted app and installer
         run: bash scripts/verify-dmg.sh "build/release/Lidless-${TAG#v}.dmg"
-      - name: Upload the verified DMG followed by its signed feed
+      - name: Attach the verified installer to the release
         env:
           GH_TOKEN: ${{ github.token }}
+          MODE: ${{ steps.signing.outputs.mode }}
         run: |
-          gh release upload "$TAG" "build/release/Lidless-${TAG#v}.dmg" --repo "$GITHUB_REPOSITORY"
-          gh release upload "$TAG" build/release/appcast.xml --repo "$GITHUB_REPOSITORY"
+          set -euo pipefail
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .id)
+          [[ "$latest" == "$RELEASE_ID" ]] || { echo "::error::Latest release changed during the build."; exit 1; }
+          image="build/release/Lidless-${TAG#v}.dmg"
+          case "$MODE" in
+            adhoc)
+              gh release upload "$TAG" "$image#${image##*/} (ad-hoc signed, not notarized)" --repo "$GITHUB_REPOSITORY"
+              echo "macOS may warn when opening this ad-hoc signed app. No update feed was published." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            developer-id)
+              test -s build/release/appcast.xml
+              gh release upload "$TAG" "$image" --repo "$GITHUB_REPOSITORY"
+              gh release upload "$TAG" build/release/appcast.xml --repo "$GITHUB_REPOSITORY"
+              ;;
+            *) echo "::error::Unknown signing method."; exit 1 ;;
+          esac
+          echo "SHA-256 $(shasum -a 256 "$image" | awk '{print $1}')" >> "$GITHUB_STEP_SUMMARY"

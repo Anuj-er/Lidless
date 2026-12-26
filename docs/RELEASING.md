@@ -4,6 +4,19 @@ The app and Homebrew tap have separate repositories. Publish a new app tag
 before updating the tap. The source archive checksum and the DMG checksum
 serve different purposes.
 
+## Automatic builds
+
+| Event | Workflow | Result |
+| --- | --- | --- |
+| Push to `main` | [Build DMG](../.github/workflows/build.yml) | A verified preview DMG, available for 14 days |
+| Pull request into `main` | Build DMG | Tests and mounted DMG checks, without publishing a download |
+| Publish a new stable GitHub release | [Publish release DMG](../.github/workflows/release.yml) | A verified DMG attached to the release. See [signing options](#github-releases). |
+
+For a preview, open the latest successful [main build](https://github.com/Anuj-er/Lidless/actions/workflows/build.yml?query=branch%3Amain+event%3Apush)
+while signed in to GitHub. The summary links to the DMG and lists its SHA-256.
+The filename includes the commit prefix. You can verify it with
+`shasum -a 256 path/to/preview.dmg`. No manual workflow run is required.
+
 ## 1. Prepare the app
 
 1. Work in [Anuj-er/Lidless](https://github.com/Anuj-er/Lidless). Update
@@ -52,9 +65,21 @@ the ticket, then signs the final image and feed for Sparkle. It writes to
 
 ### GitHub releases
 
-Before publishing, protect a GitHub environment named `distribution` with
-reviewers and restrict deployment to trusted release tags. Configure these
-values in that environment.
+Tag a reviewed commit as `vX.Y.Z` and publish the matching latest stable release
+on GitHub. **Publish release DMG** runs automatically. A push to a branch or a
+tag alone does not create a public release. Prereleases and v2.0.0 are excluded.
+
+- **No signing credentials** — The workflow builds and verifies an ad-hoc signed
+  DMG. The download label notes that Apple has not notarized it. Users may see a
+  macOS warning. This build omits Sparkle and publishes no update feed.
+- **All credentials configured** — The workflow signs with Developer ID, waits
+  for notarization, staples the ticket, and publishes the DMG and signed feed.
+- **Incomplete configuration or signing failure** — The run stops before upload.
+  Check the error in Actions and correct the signing setup.
+
+For notarized distribution, protect the GitHub environment named `distribution`
+with reviewers and restrict deployment to trusted release tags. Configure all
+of the following values together.
 
 | Type | Names |
 | --- | --- |
@@ -63,14 +88,10 @@ values in that environment.
 | App Store Connect secrets | `NOTARY_KEY_BASE64` (P8), `NOTARY_KEY_ID`, `NOTARY_ISSUER` |
 | Update secret | `SPARKLE_PRIVATE_KEY` (the exported text, without extra encoding) |
 
-Tag the reviewed commit as `vX.Y.Z` and publish the matching latest stable
-release. The [workflow](../.github/workflows/release.yml) verifies the tag,
-uses a temporary Keychain, then uploads the verified DMG followed by the
-signed `appcast.xml`. For manual execution, select the same **tag** as both
-the workflow ref and input. The workflow refuses v2.0.0 and never replaces
-existing assets. If an upload is interrupted, inspect the published files
-before retrying. The feed signature must match the exact uploaded DMG.
-Verify both release downloads before updating the tap.
+If a job fails before uploading, fix the cause and re-run that release’s job.
+The workflow never replaces existing assets. If an upload was interrupted,
+inspect the published files first. The signed feed must match the exact
+uploaded DMG. Verify downloads before updating the tap.
 
 ### Packaging notes
 
@@ -81,12 +102,8 @@ template. The script uses Python 3's standard library to bind the background
 to each new volume. A saved Finder window from another disk will lack
 the template markers.
 
-Both workflows use archive downloads because the app repository uses
-SHA-256 Git objects. Avoid introducing `actions/checkout` without testing
-object-format compatibility. The [build workflow](../.github/workflows/build.yml)
-tests pushes to `main` and `v2.1` and pull requests targeting `main`.
-It mounts both images and runs the packaged self-tests. Only the release
-workflow publishes a DMG.
+Both workflows download tarballs by commit because this repository uses
+SHA-256 Git objects. Keep this pattern when editing the workflows.
 
 ## 3. Refresh Homebrew
 
