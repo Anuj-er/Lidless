@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## [2.1.1](https://github.com/Anuj-er/Lidless/releases/tag/v2.1.1) — 2026-12-26
 
 - Add a privacy policy, terms of use, support and removal instructions.
-- Include the MIT license and an offline guide in new source and DMG builds.
+- Include the MIT license and an offline guide in the DMG, Homebrew and source builds.
   Open the guide from **Settings → Help & Privacy**.
+- Add a [first-launch walkthrough](../README.md#first-launch) for macOS
+  verification alerts and a [private security reporting channel](SECURITY.md#reporting-a-vulnerability).
 
 ## [2.1.0](https://github.com/Anuj-er/Lidless/releases/tag/v2.1.0) — 2026-12-26
 

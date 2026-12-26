@@ -6,8 +6,10 @@ about: Report a reproducible problem with Lidless
 If normal sleep is not restored, [check recovery steps](https://github.com/Anuj-er/Lidless/blob/main/docs/SECURITY.md#restore-normal-sleep) first.
 
 **This report will be public.** Remove personal details from screenshots.
-Never attach permission files, passwords or unedited logs. Report security
-and privacy concerns [privately](https://github.com/Anuj-er/Lidless/blob/main/docs/SECURITY.md#reporting-a-vulnerability).
+Never attach permission files, passwords or unedited logs. Use the
+[private security form](https://github.com/Anuj-er/Lidless/security/advisories/new)
+for vulnerabilities and the [privacy contact](https://github.com/Anuj-er/Lidless/blob/main/docs/PRIVACY.md#your-choices-and-requests)
+for personal data requests.
 
 ## What happened and what did you expect?
 

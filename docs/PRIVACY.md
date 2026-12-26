@@ -2,7 +2,7 @@
 
 Updated 26 December 2026 · Maintained by [Anuj Kumar](https://github.com/Anuj-er)
 
-**Lidless works offline.** The v2.1.0 DMG and Homebrew app have no account,
+**Lidless works offline.** The v2.1.1 DMG and Homebrew app have no account,
 advertising, analytics, crash reporting service or automatic update checks.
 Lidless does not send your settings, activity or list of apps to the maintainer.
 The project does not sell personal data or use it for targeted advertising.
@@ -59,7 +59,8 @@ Automatic checks default to off in a fresh configuration. You can turn
 them off in Lidless Settings.
 
 **Support.** A GitHub issue is public, including your username and anything
-you attach. A private message goes to the maintainer through the service
+you attach. [Private vulnerability reports](SECURITY.md#reporting-a-vulnerability)
+go to the repository’s security team through GitHub. A private message goes to the maintainer through the service
 you choose. The maintainer uses the information you provide to respond,
 investigate and resolve the report. Issues can remain visible after closing.
 Your service provider may retain copies under its own policies. Share only

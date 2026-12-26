@@ -8,7 +8,7 @@ serve different purposes.
 
 | Event | Workflow | Result |
 | --- | --- | --- |
-| Push to `main` | [Build DMG](../.github/workflows/build.yml) | A verified preview DMG, available for 14 days |
+| Push to `main` | [Build DMG](../.github/workflows/build.yml) | A preview DMG tested on Apple silicon and Intel runners, available for 14 days |
 | Pull request into `main` | Build DMG | Tests and mounted DMG checks, without publishing a download |
 | Publish a new stable GitHub release | [Publish release DMG](../.github/workflows/release.yml) | A verified DMG attached to the release. See [signing options](#github-releases). |
 
@@ -112,7 +112,7 @@ From the app source folder, supply the new tag and a writable checkout of
 example version with the new one.
 
 ```bash
-./scripts/update-tap.sh v2.1.0 ../homebrew-tap
+./scripts/update-tap.sh v2.1.1 ../homebrew-tap
 git -C ../homebrew-tap diff -- Formula/lidless.rb
 ```
 

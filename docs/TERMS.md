@@ -45,7 +45,7 @@ explains what stays on your Mac and what you share when requesting help.
 
 GitHub and Homebrew have their own terms. Builds containing the optional
 [Sparkle updater](https://sparkle-project.org/) include its license in
-`Contents/Resources/Sparkle-LICENSE.txt` inside the app. The v2.1.0
+`Contents/Resources/Sparkle-LICENSE.txt` inside the app. The v2.1.1
 release DMG and Homebrew app omit Sparkle.
 
 ## Warranty and liability

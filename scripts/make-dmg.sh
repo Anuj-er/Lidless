@@ -2,7 +2,7 @@
 # Package a universal Lidless.app without touching the installed app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=${1:-2.1.0}
+version=${1:-2.1.1}
 if [[ $# -gt 1 || ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     echo 'Usage: ./scripts/make-dmg.sh [X.Y.Z]' >&2
     exit 2

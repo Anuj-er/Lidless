@@ -3,6 +3,9 @@ contact_links:
   - name: Setup, recovery and uninstall help
     url: https://github.com/Anuj-er/Lidless/blob/main/docs/SUPPORT.md
     about: Find help for common problems and restoring normal sleep.
-  - name: Private security and privacy reports
-    url: https://github.com/Anuj-er/Lidless/blob/main/docs/SECURITY.md#reporting-a-vulnerability
-    about: Read the private reporting instructions before sharing sensitive details.
+  - name: Report a security vulnerability privately
+    url: https://github.com/Anuj-er/Lidless/security/advisories/new
+    about: Send sensitive security details to the maintainers through GitHub.
+  - name: Privacy questions and requests
+    url: https://github.com/Anuj-er/Lidless/blob/main/docs/PRIVACY.md#your-choices-and-requests
+    about: Find out how to contact the maintainer about your data.

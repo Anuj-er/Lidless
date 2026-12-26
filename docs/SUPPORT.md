@@ -44,9 +44,10 @@ ventilated until you have confirmed the result.
 
 Quit Lidless before replacing it. For an installation without Terminal,
 open the [latest DMG](https://github.com/Anuj-er/Lidless/releases/latest),
-drag Lidless into Applications and eject the disk. The v2.1.0 DMG is
+drag Lidless into Applications and eject the disk. The app in the v2.1.1 DMG is
 ad-hoc signed and has no Apple notarization. Verify its source and read
 [Apple’s guidance](https://support.apple.com/en-us/102445) if macOS blocks it.
+The [first-launch walkthrough](../README.md#first-launch) shows the steps.
 
 For Homebrew, use `brew update && brew upgrade lidless` and open the app
 from the Homebrew installation. See the
@@ -83,7 +84,8 @@ Include the app and macOS versions, chip, installation method, steps,
 expected result and actual result. Crop screenshots to remove personal
 details. Issues and attachments are public.
 
-For **security or privacy concerns**, use the private contact details
+For **security vulnerabilities**, [submit a private report](https://github.com/Anuj-er/Lidless/security/advisories/new).
+For **privacy questions**, use the contact details
 on [Anuj Kumar’s GitHub profile](https://github.com/Anuj-er).
 Keep sensitive reports out of public issues. See the
 [security guide](SECURITY.md#reporting-a-vulnerability) and

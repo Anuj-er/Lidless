@@ -26,7 +26,7 @@
 **macOS 13 or later · Apple silicon and Intel** · [Latest release](https://github.com/Anuj-er/Lidless/releases/latest)
 
 Choose the DMG to install without Terminal, or use Homebrew. Both include
-the same in-app setup. Lidless v2.1.0 works offline without an account.
+the same in-app setup. Lidless v2.1.1 works offline without an account.
 Read the [privacy policy](docs/PRIVACY.md) and [terms of use](docs/TERMS.md).
 
 ### Homebrew
@@ -45,7 +45,7 @@ Already installed? Quit Lidless, then run `brew update && brew upgrade lidless`.
 
 ### Download the DMG
 
-1. Download [Lidless-2.1.0.dmg](https://github.com/Anuj-er/Lidless/releases/download/v2.1.0/Lidless-2.1.0.dmg).
+1. Download [Lidless-2.1.1.dmg](https://github.com/Anuj-er/Lidless/releases/download/v2.1.1/Lidless-2.1.1.dmg).
 2. Open the DMG, drag **Lidless** to **Applications**, then eject the disk.
 3. Open **Lidless** from Applications.
 

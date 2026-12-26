@@ -1,7 +1,7 @@
 # Lidless security and recovery
 
 Use the [latest stable release](https://github.com/Anuj-er/Lidless/releases/latest).
-The v2.1.0 DMG is ad-hoc signed. It does not have a verified Apple developer
+The app in the v2.1.1 DMG is ad-hoc signed. It does not have a verified Apple developer
 identity or a notarization ticket. Compare the file’s SHA-256 with the
 digest on the release page before granting administrator access.
 
@@ -110,9 +110,9 @@ app and repository.
 
 ## Reporting a vulnerability
 
-Use the private contact details listed on
-[Anuj Kumar’s GitHub profile](https://github.com/Anuj-er). Use the subject
-“Lidless security report” and include the affected version, macOS version,
+Use [GitHub’s private vulnerability report form](https://github.com/Anuj-er/Lidless/security/advisories/new).
+If you cannot use GitHub, see the contact details on
+[Anuj Kumar’s profile](https://github.com/Anuj-er). Include the affected version, macOS version,
 installation method, impact and minimal steps to reproduce. Omit passwords,
 keys and unrelated personal information. Please keep the report private
 while the maintainer investigates and coordinates a fix.

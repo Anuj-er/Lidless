@@ -17,6 +17,9 @@ jobs:
     name: Test and package for Apple silicon and Intel
     runs-on: macos-15
     timeout-minutes: 15
+    outputs:
+      image: ${{ steps.preview.outputs.filename }}
+      sha256: ${{ steps.preview.outputs.sha256 }}
     steps:
       - name: Download the source under test
         env:
@@ -43,6 +46,7 @@ jobs:
           image="${images[0]%.dmg}-preview-${GITHUB_SHA:0:8}.dmg"
           mv "${images[0]}" "$image"
           echo "path=$image" >> "$GITHUB_OUTPUT"
+          echo "filename=${image##*/}" >> "$GITHUB_OUTPUT"
           echo "sha256=$(shasum -a 256 "$image" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
       - name: Save the DMG for 14 days
         if: github.event_name == 'push'
@@ -65,3 +69,30 @@ jobs:
             echo
             echo "SHA-256 \`$SHA256\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  intel:
+    name: Run the packaged app self-tests on Intel
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    steps:
+      - name: Download the universal preview
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.image }}
+          path: build
+      - name: Verify the preview checksum and run the Intel binary
+        env:
+          IMAGE: ${{ needs.build.outputs.image }}
+          SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          uname -m
+          test "$(uname -m)" = x86_64
+          echo "$SHA256  build/$IMAGE" | shasum -a 256 -c -
+          volume=$(mktemp -d)
+          hdiutil attach -readonly -nobrowse -mountpoint "$volume" "build/$IMAGE"
+          trap 'hdiutil detach "$volume"' EXIT
+          codesign --verify --strict --deep "$volume/Lidless.app"
+          "$volume/Lidless.app/Contents/MacOS/Lidless" --self-test
