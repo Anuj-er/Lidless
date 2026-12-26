@@ -43,7 +43,7 @@ is unavailable. The test downloads a checksum-pinned Sparkle release.
 
 - [main.swift](../main.swift) contains the app and self-tests. Homebrew
   compiles this one file directly.
-- [assets](../assets/) holds the logo, compiled icon, screenshots and DMG layout.
+- [assets](../assets/) holds the logo, compiled icon, animated demo and DMG layout.
 - [scripts](../scripts/) contains the build, installer, test and release tools.
   See the [release guide](RELEASING.md) for packaging and signing.
 - The [Homebrew formula](https://github.com/Anuj-er/homebrew-tap/blob/main/Formula/lidless.rb)

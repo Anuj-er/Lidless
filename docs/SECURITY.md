@@ -20,8 +20,21 @@ Automatic recovery requires the marker. Without it, launching or quitting
 Lidless leaves an externally disabled sleep setting alone. A shared power
 setting cannot distinguish changes made by other accounts or power tools
 during a session. Revoked access or termination of both processes can leave
-sleep disabled. Follow the [manual recovery steps](../README.md#troubleshooting)
-if necessary.
+sleep disabled.
+
+## Restore normal sleep
+
+Choose **Off** in Lidless. To check the current setting without changing it, run
+`/usr/bin/pmset -g | grep SleepDisabled`. A value of `0` allows normal sleep.
+A value of `1` means sleep is disabled. A missing value means the state is unknown.
+
+If Lidless is unavailable and you want to restore sleep for the whole Mac,
+run the following commands and confirm the result is `0`.
+
+```bash
+sudo /usr/bin/pmset -a disablesleep 0
+/usr/bin/pmset -g | grep SleepDisabled
+```
 
 ## Permission boundary
 

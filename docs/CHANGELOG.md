@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.1.0 — in review
+## 2.1.0 — unreleased
 
 - Set up sleep access from the menu bar. The new rule covers only the two
   sleep commands and leaves existing permissions alone.

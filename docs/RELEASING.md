@@ -9,8 +9,8 @@ serve different purposes.
 1. Work in [Anuj-er/Lidless](https://github.com/Anuj-er/Lidless). Update
    the changelog, bundle versions in `scripts/build.sh`, and the default version
    in `scripts/make-dmg.sh`. Review any release-specific README links.
-2. Run `./scripts/build.sh --check` on macOS. If you changed the UI, refresh the
-   light and dark panel previews with representative data.
+2. Run `./scripts/build.sh --check` on macOS. If the timer controls change,
+   update the [animated demo](../assets/demo.gif) to match.
 3. Run `./scripts/make-dmg.sh X.Y.Z` with the real version, without the leading
    `v`. This checks both binary architectures, verifies the ad-hoc signature,
    runs the self-tests on the build host, and creates `build/Lidless-X.Y.Z.dmg`.

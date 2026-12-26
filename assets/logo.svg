@@ -1,9 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="220" height="220" viewBox="0 0 220 220">
   <rect width="220" height="220" rx="48" fill="#1c1917"/>
   <g fill="none" stroke="#fb923c" stroke-width="7" stroke-linecap="round">
-    <path d="M82 74c-10-12 10-16 0-30"/>
-    <path d="M110 74c-10-12 10-16 0-30"/>
-    <path d="M138 74c-10-12 10-16 0-30"/>
+    <path d="M82 74c-10-12 10-16 0-30">
+      <animate attributeName="d" dur="3.2s" repeatCount="indefinite"
+        values="M82 74c-10-12 10-16 0-30;M82 74c10-12 -10-22 0-36;M82 74c-10-12 10-16 0-30"
+        calcMode="spline" keyTimes="0;0.5;1" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+    </path>
+    <path d="M110 74c-10-12 10-16 0-30">
+      <animate attributeName="d" dur="2.8s" repeatCount="indefinite"
+        values="M110 74c-10-12 10-16 0-30;M110 74c10-12 -10-22 0-36;M110 74c-10-12 10-16 0-30"
+        calcMode="spline" keyTimes="0;0.5;1" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+    </path>
+    <path d="M138 74c-10-12 10-16 0-30">
+      <animate attributeName="d" dur="3.6s" repeatCount="indefinite"
+        values="M138 74c-10-12 10-16 0-30;M138 74c10-12 -10-22 0-36;M138 74c-10-12 10-16 0-30"
+        calcMode="spline" keyTimes="0;0.5;1" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+    </path>
   </g>
   <path d="M52 92h104l-9 72a16 16 0 0 1-16 14H77a16 16 0 0 1-16-14z" fill="#f97316"/>
   <path d="M156 104h8a24 24 0 0 1 0 48h-14" fill="none" stroke="#f97316" stroke-width="13"/>
