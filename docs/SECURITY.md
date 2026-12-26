@@ -3,13 +3,25 @@
 ## What Lidless changes
 
 The menu-bar app runs as your macOS user. To change sleep behavior, it runs
-`sudo -A /usr/bin/pmset -a disablesleep` with either `0` or `1`. The setting
+`sudo -n -k /usr/bin/pmset -a disablesleep` with either `0` or `1`. The setting
 applies across power sources. Lidless reads `pmset -g` after each change
 and reports errors when the requested state cannot be verified.
 
-These settings can outlive the process. Timers and app watches are held in
-memory. After a crash or force quit, follow the
-[recovery steps](../README.md#troubleshooting) to check that sleep is enabled.
+## Recovery in v2.1
+
+Before enabling awake mode, Lidless writes a marker at
+`~/Library/Application Support/com.anuj.lidless/awake`. A helper watches a
+pipe to the app and shares a per-user lock. If the app exits unexpectedly,
+the helper retries restoration up to three times. Lidless removes the marker
+once it confirms normal sleep. If recovery is incomplete, the next launch
+tries again. Timers and app watches are never resumed after a crash.
+
+Automatic recovery requires the marker. Without it, launching or quitting
+Lidless leaves an externally disabled sleep setting alone. A shared power
+setting cannot distinguish changes made by other accounts or power tools
+during a session. Revoked access or termination of both processes can leave
+sleep disabled. Follow the [manual recovery steps](../README.md#troubleshooting)
+if necessary.
 
 ## Permission boundary
 
@@ -18,10 +30,12 @@ sleep commands. Any process running as that user can invoke those commands
 as root without a password. The permission applies to the account, including
 other programs running under it.
 
-The local [source installer](../scripts/install.sh) validates the proposed rule with
-`visudo`, installs it with owner `root:wheel` and mode `0440`, and leaves
-an existing rule in place. The [build check](../scripts/build.sh) needs no administrator
-access. Read both scripts before installing.
+The v2.1 **Set Up Sleep Access…** button explains the permission and requests
+administrator authorization through macOS. The setup script uses the calling
+account's numeric user ID, checks the proposed rule with `visudo`, then installs
+`/private/etc/sudoers.d/lidless` as `root:wheel` with mode `0440`. It refuses
+to overwrite an existing file and validates the full configuration afterward.
+Building or installing the app from this branch requires no administrator access.
 
 ## Existing permissions
 
@@ -56,9 +70,16 @@ entry with `visudo` instead. Removing an app bundle does not revoke a sudoers ru
 
 Lidless saves settings, shortcut preferences, and an awake-time counter in
 macOS user defaults. It reads battery and display state, lists running apps
-for **Watch an app**, and uses local notifications for timers. The app has
-no account, analytics service, or network client. Homebrew, GitHub downloads,
-and the release helper use the network separately.
+for **Watch an app**, and uses local notifications for timers. No account
+or analytics service is involved.
+
+## Update checks
+
+Homebrew and ordinary local builds omit Sparkle. Updater-enabled builds
+contact GitHub when you check for updates or enable automatic checks and
+downloads. The feed and disk image must both pass signature verification
+against the embedded public key. The private signing key stays outside the
+app and repository.
 
 ## Reporting a vulnerability
 

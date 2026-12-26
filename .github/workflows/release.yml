@@ -5,58 +5,82 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Published release tag, for example v2.0.0"
+        description: "Latest stable release tag, for example v2.1.0"
         required: true
         type: string
 
 permissions:
   contents: write
-
 concurrency:
-  group: dmg-${{ github.event.release.tag_name || inputs.tag }}
+  group: release-dmg
   cancel-in-progress: false
 
 jobs:
   dmg:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
     runs-on: macos-15
-    timeout-minutes: 20
+    environment: distribution
+    timeout-minutes: 45
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
-      - name: Download the tagged source
-        run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
-          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$TAG.tar.gz" -o "$RUNNER_TEMP/source.tgz"
-          tar xzf "$RUNNER_TEMP/source.tgz" --strip-components=1
-          # v2.0.0 predates the packaging script, app icon and Finder artwork.
-          if [[ "$TAG" == v2.0.0 && ! -f scripts/make-dmg.sh && ! -f make-dmg.sh ]]; then
-            curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/archive/$GITHUB_SHA.tar.gz" -o "$RUNNER_TEMP/tools.tgz"
-            tar xzf "$RUNNER_TEMP/tools.tgz" --strip-components=1 \
-              --include '*/scripts/make-dmg.sh' --include '*/assets/AppIcon.icns' \
-              --include '*/assets/dmg/*'
-            # Backport the optional Bool fix from 495dbdb for newer Swift compilers.
-            sed -i '' -e 's/case false:/case .some(false):/' -e 's/case true:/case .some(true):/' main.swift
-          fi
-      - name: Build DMG
-        run: |
-          script=scripts/make-dmg.sh
-          if [[ ! -f "$script" ]]; then script=make-dmg.sh; fi
-          bash "$script" "${TAG#v}"
-          image="Lidless-${TAG#v}.dmg"
-          if [[ -f "build/$image" ]]; then image="build/$image"; fi
-          echo "IMAGE=$image" >> "$GITHUB_ENV"
-      - name: Verify the mounted installer
-        run: |
-          volume=$(mktemp -d)
-          hdiutil attach -readonly -nobrowse -mountpoint "$volume" "$IMAGE"
-          trap 'hdiutil detach "$volume"' EXIT
-          test "$(readlink "$volume/Applications")" = /Applications
-          test -s "$volume/.DS_Store"
-          cmp assets/dmg/background.tiff "$volume/.background.tiff"
-          cmp assets/AppIcon.icns "$volume/.VolumeIcon.icns"
-          cmp assets/AppIcon.icns "$volume/Lidless.app/Contents/Resources/AppIcon.icns"
-          codesign --verify --deep --strict --verbose "$volume/Lidless.app"
-      - name: Attach DMG to release
+      - name: Check release and download the tagged source
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" "$IMAGE" --clobber --repo "$GITHUB_REPOSITORY"
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$TAG" != v2.0.0 ]] || exit 1
+          [[ "$GITHUB_REF" == "refs/tags/$TAG" ]] || { echo "Run from the release tag."; exit 1; }
+          latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          [[ "$latest" == "$TAG" ]] || { echo "Expected the latest stable release."; exit 1; }
+          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/archive/$GITHUB_SHA.tar.gz" -o "$RUNNER_TEMP/source.tgz"
+          tar xzf "$RUNNER_TEMP/source.tgz" --strip-components=1
+          test -f scripts/release.sh
+      - name: Prepare temporary distribution credentials
+        env:
+          CERT_P12: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
+          API_KEY: ${{ secrets.NOTARY_KEY_BASE64 }}
+          KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          ISSUER: ${{ secrets.NOTARY_ISSUER }}
+          UPDATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          : "${CERT_P12:?Missing certificate}" "${API_KEY:?Missing notary key}" "${UPDATE_KEY:?Missing update key}"
+          umask 077
+          cd "$RUNNER_TEMP"
+          printf '%s' "$CERT_P12" | base64 -D > developer.p12
+          printf '%s' "$API_KEY" | base64 -D > notary.p8
+          printf '%s' "$UPDATE_KEY" > sparkle.key
+          password=$(openssl rand -hex 32)
+          echo "::add-mask::$password"
+          keychain="$RUNNER_TEMP/distribution.keychain-db"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import developer.p12 -k "$keychain" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+          xcrun notarytool store-credentials LidlessCI --keychain "$keychain" --key notary.p8 --key-id "$KEY_ID" --issuer "$ISSUER"
+          rm -f developer.p12 notary.p8
+      - name: Sign, notarize, staple and generate signed updates
+        env:
+          LIDLESS_DEVELOPER_ID: ${{ vars.DEVELOPER_ID_APPLICATION }}
+          LIDLESS_NOTARY_PROFILE: LidlessCI
+          LIDLESS_UPDATE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
+        run: |
+          export LIDLESS_UPDATE_KEY_FILE="$RUNNER_TEMP/sparkle.key"
+          export LIDLESS_NOTARY_KEYCHAIN="$RUNNER_TEMP/distribution.keychain-db"
+          bash scripts/release.sh "${TAG#v}"
+      - name: Remove temporary credentials
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP"/{developer.p12,notary.p8,sparkle.key}
+          security delete-keychain "$RUNNER_TEMP/distribution.keychain-db" || true
+      - name: Verify mounted app and installer
+        run: bash scripts/verify-dmg.sh "build/release/Lidless-${TAG#v}.dmg"
+      - name: Upload the verified DMG followed by its signed feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" "build/release/Lidless-${TAG#v}.dmg" --repo "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" build/release/appcast.xml --repo "$GITHUB_REPOSITORY"

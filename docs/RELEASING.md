@@ -21,19 +21,58 @@ serve different purposes.
    a short timer, and restoring normal sleep. Test on Intel hardware when
    available. A universal binary alone does not establish Intel runtime behavior.
 
-## 2. Publish the release
+## 2. Sign and publish
 
-Tag the reviewed revision as `vX.Y.Z` and publish the matching GitHub
-release. The [release workflow](../.github/workflows/release.yml) downloads
-the tagged tarball and uploads the DMG. For a manual rerun, choose
-**Actions → Release DMG → Run workflow** on the main branch and enter the
-published tag. The upload replaces a same-named asset. Verify the tag first.
+The review DMG is ad-hoc signed and has no updater. Run
+`./scripts/verify-dmg.sh build/Lidless-X.Y.Z.dmg` to mount it read-only,
+check its artwork, Applications link, signature and both architectures,
+and run the packaged self-tests. Run `./scripts/test-updates.sh --mount`
+to repeat those checks with Sparkle and a disposable key. The test rejects
+modified feeds and images. Never distribute a test build as a release.
 
-The original v2.0.0 archive predates the DMG script. Its manual rebuild uses
-the packaging script, `assets/AppIcon.icns` and `assets/dmg/` from the
-workflow revision and app source from the tag. It applies the two optional
-Boolean patterns from commit `495dbdb` for Swift compiler compatibility.
-Do not move existing tags to change published source.
+### Local distribution build
+
+Use a Mac with the Developer ID Application certificate and its private key
+in Keychain. Set these environment variables before running
+`./scripts/release.sh X.Y.Z`.
+
+| Variable | Value |
+| --- | --- |
+| `LIDLESS_DEVELOPER_ID` | Full signing identity beginning with `Developer ID Application: ` |
+| `LIDLESS_NOTARY_PROFILE` | Authenticated `notarytool` Keychain profile |
+| `LIDLESS_UPDATE_PUBLIC_KEY` | Sparkle public key |
+| `LIDLESS_UPDATE_KEY_FILE` | Absolute path to the private key exported by Sparkle's `generate_keys -x` |
+
+Keep the private key outside the checkout, back it up securely, and retain
+the same key pair across releases. The script verifies the pinned Sparkle
+download, signs the nested code, app and image, waits for notarization, staples
+the ticket, then signs the final image and feed for Sparkle. It writes to
+`build/release/` without uploading anything. Verify the final image with
+`./scripts/verify-dmg.sh` and test an upgrade on a separate Mac before rollout.
+
+### GitHub releases
+
+Before publishing, protect a GitHub environment named `distribution` with
+reviewers and restrict deployment to trusted release tags. Configure these
+values in that environment.
+
+| Type | Names |
+| --- | --- |
+| Variables | `DEVELOPER_ID_APPLICATION`, `SPARKLE_PUBLIC_KEY` |
+| Certificate secrets | `DEVELOPER_ID_P12_BASE64`, `DEVELOPER_ID_PASSWORD` |
+| App Store Connect secrets | `NOTARY_KEY_BASE64` (P8), `NOTARY_KEY_ID`, `NOTARY_ISSUER` |
+| Update secret | `SPARKLE_PRIVATE_KEY` (the exported text, without extra encoding) |
+
+Tag the reviewed commit as `vX.Y.Z` and publish the matching latest stable
+release. The [workflow](../.github/workflows/release.yml) verifies the tag,
+uses a temporary Keychain, then uploads the verified DMG followed by the
+signed `appcast.xml`. For manual execution, select the same **tag** as both
+the workflow ref and input. The workflow refuses v2.0.0 and never replaces
+existing assets. If an upload is interrupted, inspect the published files
+before retrying. The feed signature must match the exact uploaded DMG.
+Verify both release downloads before updating the tap.
+
+### Packaging notes
 
 For artwork changes, keep the 640 × 400 point background aligned with
 the two 112 point icons at (163, 211) and (477, 211). The TIFF contains
@@ -45,9 +84,8 @@ the template markers.
 Both workflows use archive downloads because the app repository uses
 SHA-256 Git objects. Avoid introducing `actions/checkout` without testing
 object-format compatibility. The [build workflow](../.github/workflows/build.yml)
-tests the exact commit on pushes to `main` and pull requests targeting
-`main`. It checks the local app build and creates a universal DMG without
-uploading it. Only the release workflow publishes a DMG.
+tests the exact commit on pushes to `main` and `v2.1` and pull requests targeting
+`main`. It mounts and tests both images without uploading them. Only the release workflow publishes a DMG.
 
 ## 3. Refresh Homebrew
 
@@ -56,7 +94,7 @@ From the app source folder, supply the new tag and a writable checkout of
 example version with the new one.
 
 ```bash
-./scripts/update-tap.sh v2.0.1 ../homebrew-tap
+./scripts/update-tap.sh v2.1.0 ../homebrew-tap
 git -C ../homebrew-tap diff -- Formula/lidless.rb
 ```
 

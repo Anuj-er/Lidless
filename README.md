@@ -27,13 +27,17 @@ leave your Mac on a hard, ventilated surface. When the timer ends, Lidless
 restores normal sleep and checks that macOS accepted the change.
 
 **macOS 13 or later** · Apple silicon and Intel · Native Swift and SwiftUI ·
-No account, analytics, or network calls from the app · [MIT license](LICENSE)
+No account or analytics · [MIT license](LICENSE)
 
 > [!WARNING]
 > An awake Mac can get hot with the lid closed. Select **Off** and confirm
 > **Normal sleep** before putting it in a bag. Battery guard cannot prevent overheating.
 
 ## Install
+
+**v2.1 is in review.** Homebrew and the public DMG still install v2.0.0.
+[Build this branch](#build-from-source) to try guided setup, crash recovery,
+and thermal protection. The preview uses the new cup icon and installer layout.
 
 Choose one method. If you already have Lidless, quit the running copy first.
 Running two copies can cause one to undo the other's sleep settings.
@@ -66,7 +70,7 @@ open "$(brew --prefix lidless)/Lidless.app"
 2. Open the disk image, drag **Lidless** to **Applications**, and eject the image.
 3. Complete the [one-time setup](#one-time-setup), then open **Lidless** from Applications.
 
-The DMG contains a universal, ad-hoc signed app. It is not notarized.
+The v2.0.0 DMG contains a universal, ad-hoc signed app. It is not notarized.
 If macOS blocks the first launch, verify the download came from this project.
 Use **Control-click → Open** where available, or follow
 [Apple's guidance for opening a trusted app](https://support.apple.com/en-us/102445).
@@ -74,41 +78,39 @@ Leave Gatekeeper enabled.
 
 ### Build from source
 
-In this source folder, open Terminal and run the commands below. Use Apple's
-Command Line Tools and run the installer as your normal macOS account.
+To try the v2.1 preview, download and unpack the
+[branch ZIP](https://github.com/Anuj-er/Lidless/archive/refs/heads/v2.1.zip)
+or clone it with a recent Git that supports SHA-256 repositories.
+
+```bash
+git clone --branch v2.1 https://github.com/Anuj-er/Lidless.git
+cd Lidless
+```
+
+From the project folder, use Apple's Command Line Tools as your normal account.
 
 ```bash
 ./scripts/install.sh
 open "$HOME/Applications/Lidless.app"
 ```
 
-The [installer](scripts/install.sh) builds and tests the app before installing it in
-`~/Applications`. It asks for administrator authorization to set up the sleep
-permission if the rule is missing. Review [Security](docs/SECURITY.md) before running it.
-To build and run the self-tests without installing anything, use `./scripts/build.sh --check`.
-
-<details>
-<summary>Get a fresh copy of the published source</summary>
-
-Use a recent Git with SHA-256 repository support.
-
-```bash
-git clone https://github.com/Anuj-er/Lidless.git
-cd Lidless
-```
-
-You can also download the [source ZIP](https://github.com/Anuj-er/Lidless/archive/refs/heads/main.zip).
-Check the installer in the revision you downloaded. Earlier versions grant
-broader access to power settings.
-
-</details>
+The [installer](scripts/install.sh) builds and tests the app, backs up an
+existing copy in `~/Applications`, and installs the new bundle there. It leaves
+permissions unchanged. For a temporary build, run `./scripts/build.sh --check`.
 
 ## One-time setup
 
-Lidless changes a **system-wide** power setting. The menu-bar app needs permission
-to run two specific `pmset` commands without prompting for a password each time.
-Homebrew and the DMG leave this step to you. If the source installer already
-configured access, skip this section.
+Lidless changes a **system-wide** setting. The two permissions below let
+any program running as your account switch sleep on or off without asking
+again. On a managed Mac, ask your administrator to review the rule.
+
+**v2.1 preview** — Open the menu-bar cup and choose **Set Up Sleep Access…**
+if prompted. Read the explanation, then choose **Continue** to authorize
+the two commands through macOS. Lidless leaves existing rules untouched.
+If you previously gave Lidless unrestricted access to `pmset`, review
+[existing permissions](docs/SECURITY.md#existing-permissions).
+
+**v2.0.0 or manual setup** — Use the following steps if access is missing.
 
 1. Run `id -un` in Terminal to find your macOS account name.
 2. Use `sudo visudo -f /etc/sudoers.d/lidless` to edit the dedicated rule.
@@ -119,9 +121,8 @@ YOUR_USERNAME ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pm
 ```
 
 Check the file with `sudo visudo -cf /etc/sudoers.d/lidless`. Resolve any errors
-before using the app. If you previously followed the v2.0.0 Homebrew caveats,
-see [existing permissions](docs/SECURITY.md#existing-permissions) before editing.
-On a managed Mac, ask your administrator to review the rule.
+before using the app. [Review the permission boundary](docs/SECURITY.md#permission-boundary)
+before changing an existing rule.
 
 ## Using Lidless
 
@@ -141,13 +142,21 @@ A steaming cup means awake mode is active. Right-click the cup for quick timers.
 Settings also include **Launch at login**, **Toggle sound**, and a local
 awake-time counter. Notifications are optional. Timers still work without them.
 
+### Safety in the v2.1 preview
+
+When macOS reports serious or critical thermal pressure, Lidless tries to end
+its session even on AC power. Start a new session after your Mac cools down.
+A helper also tries to restore sleep if the app crashes. The next launch
+retries unfinished recovery. Neither safeguard guarantees that your Mac will
+sleep. Check the status before packing it away.
+
 ## Troubleshooting
 
 **The app opened but there is no window.** Look for the cup in the menu bar.
 Lidless runs without a Dock icon.
 
-**The switch will not stay on.** Check the battery level, expand **Settings**
-for the reported error, and verify the [permission rule](#one-time-setup).
+**The switch will not stay on.** Check the battery level and any temperature
+warning in the panel. Verify the [permission rule](#one-time-setup).
 You can read the current setting without changing it.
 
 ```bash
@@ -169,7 +178,7 @@ sudo /usr/bin/pmset -a disablesleep 0
 **Homebrew asks for full Xcode.** Run `brew update` and check
 `brew info anuj-er/tap/lidless`. The current formula builds with the Command Line
 Tools. If Git reports mismatched hash algorithms while cloning the app source,
-download the [source archive](https://github.com/Anuj-er/Lidless/archive/refs/heads/main.zip) instead.
+download the [source archive](https://github.com/Anuj-er/Lidless/archive/refs/heads/v2.1.zip) instead.
 
 ## Update or uninstall
 
@@ -181,6 +190,11 @@ Turn off **Launch at login** before uninstalling. Choose **Off**, confirm
 | Homebrew | `brew update && brew upgrade lidless` | `brew uninstall lidless` |
 | DMG | Replace the app with the latest download | Move `/Applications/Lidless.app` to the Trash |
 | Source | Run `./scripts/install.sh` from updated source | Run `./scripts/uninstall.sh` from this folder |
+
+Future Developer ID builds with Sparkle include **Settings → Check for Updates…**.
+Turn on **Automatic updates** to check for and download signed updates from
+GitHub. This is off by default. Homebrew, local builds, and the public v2.0.0
+DMG use the manual update methods above.
 
 All three methods share one permission file. After removing the **last**
 copy, [review and remove the rule](docs/SECURITY.md#remove-access) if it belongs

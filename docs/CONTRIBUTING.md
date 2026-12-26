@@ -31,7 +31,12 @@ swiftc -O main.swift -o build/Lidless
 
 Use `./scripts/build.sh` without arguments to install a tested app in
 `~/Applications` without configuring sudoers. It backs up an existing bundle.
-Use [the source installer](../scripts/install.sh) if you also need the one-time permission.
+The [source installer](../scripts/install.sh) also prints first-launch instructions.
+Permission setup happens inside the app.
+
+Run `./scripts/test-updates.sh --mount` to test the updater with a temporary
+key, including the app on the mounted image. Omit `--mount` if disk attachment
+is unavailable. The test downloads a checksum-pinned Sparkle release.
 
 ## Review checklist
 

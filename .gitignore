@@ -8,3 +8,10 @@
 
 # The Homebrew tap is maintained in its own repository.
 /homebrew-tap/
+
+# Distribution credentials
+*.p12
+*.p8
+*.key
+*.pem
+.env
