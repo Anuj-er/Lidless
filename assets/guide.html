@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'">
+<title>Lidless · Help &amp; Privacy</title>
+<style>
+:root{color-scheme:light dark;--bg:#fffdf9;--ink:#27211f;--muted:#665e56;--line:#dfd9d1;--link:#974008;--soft:#f6f0e8}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1917;--ink:#f6f1ea;--muted:#c1b8af;--line:#4d433e;--link:#ffad72;--soft:#302b27}}
+body{background:var(--bg);color:var(--ink);font:17px/1.62 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:0 auto;max-width:990px;padding:0 6vw 10vh}
+header,nav,header div{display:flex;align-items:center;gap:14px}
+header{padding:36px 0 28px;border-bottom:1px solid var(--line);justify-content:space-between;color:var(--muted);font-size:15px}
+header strong{color:var(--ink);font-size:24px;letter-spacing:-.6px}
+.layout{display:grid;grid-template-columns:160px minmax(0,1fr);gap:6vw}
+nav{flex-direction:column;align-items:flex-start;position:sticky;top:18px;align-self:start;padding:34px 0;font-weight:600}
+a{color:var(--link);text-underline-offset:.2em}
+nav a,.back{text-decoration:none}a:hover{text-decoration:underline}
+article{padding:34px 0 46px;border-bottom:1px solid var(--line)}
+h1,h2{line-height:1.2;letter-spacing:-.03em}
+h1{font-size:clamp(30px,4vw,42px);margin:0 0 24px}
+h2{font-size:24px;margin:36px 0 12px;scroll-margin-top:24px}
+p,li{margin:0 0 16px;overflow-wrap:anywhere}
+ol{padding-left:24px}li::marker{color:var(--link);font-weight:600}
+pre,code{font: .9em/1.55 ui-monospace,Menlo,monospace;background:var(--soft);border-radius:5px;white-space:pre-wrap;overflow-wrap:anywhere}
+code{padding:.1em .25em}pre{padding:20px}
+.back{font-size:15px;display:inline-block;margin-top:10px}
+@media(max-width:740px){.layout{display:block}nav{position:static;flex-direction:row;flex-wrap:wrap;padding:20px 0 0;font-size:15px}header{padding:22px 0}}
+@media print{body{color:black;background:white;font-size:11pt}nav,.back{display:none}.layout{display:block}article+article{break-before:page}h2{break-after:avoid}a{color:inherit}}
+</style>
+</head>
+<body id="top">
+<header><div><img width="46" height="46" alt="" src="data:image/svg+xml;base64,{{icon}}"><strong>Lidless</strong></div>Help &amp; Privacy</header>
+<div class="layout">
+<nav aria-label="Guide sections">{{nav}}</nav>
+<main>{{body}}</main>
+</div>
+</body>
+</html>

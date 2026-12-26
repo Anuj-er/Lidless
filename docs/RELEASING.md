@@ -145,3 +145,31 @@ lidless --self-test
 Check the version, verify that `brew config` reports Command Line Tools
 and no Xcode, and confirm the tests pass. On an existing installation,
 use `brew upgrade lidless` to test the upgrade path separately.
+
+## Product documentation checks
+
+Before publishing a release, compare the app and both installation paths
+against the statements users see.
+
+- Review the [privacy policy](PRIVACY.md) for new preferences, files,
+  system permissions, notifications, dependencies or network requests.
+  Check the updater defaults for the actual build. Revise the policy date
+  when practices change.
+- Check the [terms](TERMS.md), [support](SUPPORT.md) and
+  [security](SECURITY.md) against first launch, declining access, a prior
+  permission rule, recovery, uninstall and data removal. Verify that a
+  private contact is still available from the maintainer profile.
+- Open **Settings → Help & Privacy** offline in a new build. Check navigation,
+  readability, the MIT notice and any bundled third-party licenses.
+  To preview the guide separately, run
+  `python3 scripts/make-guide.py build/Lidless.html`.
+- Verify the current DMG signing status, checksums, tag, Homebrew URL and
+  instructions on both repositories. A change on main does not update a
+  previously shipped binary or tagged source archive.
+
+For a new store, paid service, telemetry provider or target market, review
+the distribution and privacy requirements before rollout. In particular,
+the current administrator setup requests root privileges. The
+[Mac App Store rules in section 2.4.5](https://developer.apple.com/app-store/review/guidelines/#hardware-compatibility)
+prohibit that approach for store apps. A store submission would require
+a different permission design and a separate privacy review.

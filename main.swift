@@ -1603,10 +1603,19 @@ struct Panel: View {
             .toggleStyle(.switch).controlSize(.small)
             .help("Check for signed Lidless updates and download them automatically.")
         Button("Check for Updates…", action: model.checkForUpdates).controlSize(.small)
-        #else
-        Link("View releases", destination: URL(string: "https://github.com/Anuj-er/Lidless/releases")!)
-            .font(.caption)
         #endif
+        HStack {
+            if let guide = Bundle.main.url(forResource: "Lidless", withExtension: "html") {
+                Button("Help & Privacy") { NSWorkspace.shared.open(guide) }
+                    .buttonStyle(.link)
+                    .help("Open the offline guide, privacy policy, terms and license")
+            }
+            #if !LIDLESS_UPDATES
+            Spacer()
+            Link("View releases", destination: URL(string: "https://github.com/Anuj-er/Lidless/releases")!)
+            #endif
+        }
+        .font(.caption)
     }
 }
 

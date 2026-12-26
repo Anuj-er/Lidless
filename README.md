@@ -12,7 +12,9 @@
 <p align="center">
   <a href="#installation"><strong>Install with Homebrew</strong></a> ·
   <a href="https://github.com/Anuj-er/Lidless/releases/latest">Download for macOS</a> ·
-  <a href="#one-time-setup">First launch</a>
+  <a href="#one-time-setup">First launch</a> ·
+  <a href="docs/PRIVACY.md">Privacy</a> ·
+  <a href="docs/SUPPORT.md">Support</a>
 </p>
 
 <p align="center">
@@ -23,7 +25,9 @@
 
 **macOS 13 or later · Apple silicon and Intel** · [Latest release](https://github.com/Anuj-er/Lidless/releases/latest)
 
-Choose Homebrew or the DMG. Both include the same in-app setup.
+Choose the DMG to install without Terminal, or use Homebrew. Both include
+the same in-app setup. Lidless v2.1.0 works offline without an account.
+Read the [privacy policy](docs/PRIVACY.md) and [terms of use](docs/TERMS.md).
 
 ### Homebrew
 
@@ -94,7 +98,8 @@ confirm **Normal sleep**, then quit Lidless.
 | DMG | Replace the app with the [latest download](https://github.com/Anuj-er/Lidless/releases/latest) | Move Lidless to the Trash |
 | Source | Run `./scripts/install.sh` from updated source | Run `./scripts/uninstall.sh` |
 
-After removing the last copy, [remove its permission rule](docs/SECURITY.md#remove-access).
+After removing the last copy, [remove its permission rule](docs/SECURITY.md#remove-access)
+and optionally [clear local data](docs/SUPPORT.md#remove-lidless-and-local-data).
 
 </details>
 
@@ -123,6 +128,8 @@ Follow the same [in-app setup](#one-time-setup) when Lidless opens.
 
 ---
 
-[Contributing](docs/CONTRIBUTING.md) · [Changelog](docs/CHANGELOG.md) ·
-[Security](docs/SECURITY.md) · [Release guide](docs/RELEASING.md) ·
-[Report a bug](https://github.com/Anuj-er/Lidless/issues) · [MIT license](LICENSE)
+[Support](docs/SUPPORT.md) · [Privacy policy](docs/PRIVACY.md) ·
+[Terms of use](docs/TERMS.md) · [Security](docs/SECURITY.md) · [MIT license](LICENSE)
+
+[Changelog](docs/CHANGELOG.md) · [Contributing](docs/CONTRIBUTING.md) ·
+[Community guidelines](docs/CODE_OF_CONDUCT.md) · [Release guide](docs/RELEASING.md)

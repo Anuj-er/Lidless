@@ -75,6 +75,8 @@ PLIST
 # Require the actual artwork for both the signed app and the mounted volume.
 iconutil -c iconset assets/AppIcon.icns -o "$work/check.iconset"
 cp assets/AppIcon.icns "$contents/Resources/"
+cp LICENSE "$contents/Resources/LICENSE.txt"
+python3 scripts/make-guide.py "$contents/Resources/Lidless.html"
 plist="$contents/Info.plist"
 if [[ -n "$public_key" ]]; then
     plutil -insert SUPublicEDKey -string "$public_key" "$plist"

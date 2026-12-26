@@ -1,4 +1,9 @@
-# Security and privacy
+# Lidless security and recovery
+
+Use the [latest stable release](https://github.com/Anuj-er/Lidless/releases/latest).
+The v2.1.0 DMG is ad-hoc signed. It does not have a verified Apple developer
+identity or a notarization ticket. Compare the file’s SHA-256 with the
+digest on the release page before granting administrator access.
 
 ## What Lidless changes
 
@@ -55,7 +60,7 @@ Building or installing the app from this branch requires no administrator access
 
 ## Existing permissions
 
-The original v2.0.0 installer and Homebrew instructions allow
+Some older installers and setup instructions allowed
 `/usr/bin/pmset` with unrestricted arguments. That grants access to other
 power settings as well. Inspect the dedicated file before changing anything.
 
@@ -91,10 +96,9 @@ entry with `visudo` instead. Removing an app bundle does not revoke a sudoers ru
 
 ## Local data
 
-Lidless saves settings, shortcut preferences, and an awake-time counter in
-macOS user defaults. It reads battery and display state, lists running apps
-for **Watch an app**, and uses local notifications for timers. No account
-or analytics service is involved.
+See the [privacy policy](PRIVACY.md) for data handling, notifications and
+third-party services. The [removal guide](SUPPORT.md#remove-lidless-and-local-data)
+explains how to clear preferences and recovery files safely.
 
 ## Update checks
 
@@ -106,8 +110,9 @@ app and repository.
 
 ## Reporting a vulnerability
 
-Use [GitHub Security](https://github.com/Anuj-er/Lidless/security) if private
-reporting is available, or contact [the maintainer](https://github.com/Anuj-er)
-privately. Include the app version, macOS version, installation method, and
-steps to reproduce. Keep passwords, private logs, and sudoers files out of
-public issues.
+Use the private contact details listed on
+[Anuj Kumar’s GitHub profile](https://github.com/Anuj-er). Use the subject
+“Lidless security report” and include the affected version, macOS version,
+installation method, impact and minimal steps to reproduce. Omit passwords,
+keys and unrelated personal information. Please keep the report private
+while the maintainer investigates and coordinates a fix.

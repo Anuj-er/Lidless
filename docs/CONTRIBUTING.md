@@ -3,6 +3,8 @@
 Lidless is a small AppKit and SwiftUI menu-bar app. The application and its
 self-tests live in [main.swift](../main.swift). Use macOS 13 or later and a
 recent Swift toolchain. Apple's Command Line Tools are sufficient.
+Follow the [community guidelines](CODE_OF_CONDUCT.md). For a security
+concern, use the [private reporting instructions](SECURITY.md#reporting-a-vulnerability).
 
 ## Run the checks
 
@@ -38,6 +40,8 @@ is unavailable. The test downloads a checksum-pinned Sparkle release.
 - Include the macOS version, CPU architecture, steps, and expected result in
   [bug reports](https://github.com/Anuj-er/Lidless/issues). Report
   [security concerns](SECURITY.md#reporting-a-vulnerability) privately.
+- Update the [privacy policy](PRIVACY.md) and [support guide](SUPPORT.md)
+  when changing storage, permissions, notifications or network requests.
 
 ## Project layout
 

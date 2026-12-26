@@ -11,6 +11,14 @@ cmp assets/dmg/background.tiff "$volume/.background.tiff"
 cmp assets/AppIcon.icns "$volume/.VolumeIcon.icns"
 app="$volume/Lidless.app"
 cmp assets/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+cmp LICENSE "$app/Contents/Resources/LICENSE.txt"
+guide="$app/Contents/Resources/Lidless.html"
+for section in support privacy terms security license; do
+    grep -q "<article id=\"$section\">" "$guide"
+done
+if [[ -d "$app/Contents/Frameworks/Sparkle.framework" ]]; then
+    test -s "$app/Contents/Resources/Sparkle-LICENSE.txt"
+fi
 codesign --verify --deep --strict --verbose "$app"
 binary="$app/Contents/MacOS/Lidless"
 lipo "$binary" -verify_arch arm64

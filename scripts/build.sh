@@ -17,6 +17,8 @@ mkdir -p "$contents/MacOS" "$contents/Resources"
 swiftc -Osize -target "$(uname -m)-apple-macos13.0" -Xlinker -dead_strip main.swift -o "$contents/MacOS/Lidless"
 icon="$contents/Resources/AppIcon.icns"
 cp assets/AppIcon.icns "$icon"
+cp LICENSE "$contents/Resources/LICENSE.txt"
+python3 scripts/make-guide.py "$contents/Resources/Lidless.html"
 iconutil -c iconset "$icon" -o "$stage/verified.iconset"
 cat > "$contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add a privacy policy, terms of use, support and removal instructions.
+- Include the MIT license and an offline guide in new source and DMG builds.
+  Open the guide from **Settings → Help & Privacy**.
+
 ## [2.1.0](https://github.com/Anuj-er/Lidless/releases/tag/v2.1.0) — 2026-12-26
 
 - Offer sleep access automatically on first launch. Approve it in macOS
