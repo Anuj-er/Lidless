@@ -382,9 +382,13 @@ enum PermissionSetup {
         """
     }
 
+    static func shouldOfferSetup(needsAccess: Bool, defaults: UserDefaults = .standard) -> Bool {
+        needsAccess && !defaults.bool(forKey: "offeredSleepAccess")
+    }
+
     static func available() -> Bool {
         ["0", "1"].allSatisfy { value in
-            (try? Power.run("/usr/bin/sudo", ["-n", "-l", "/usr/bin/pmset", "-a", "disablesleep", value])) != nil
+            (try? Power.run("/usr/bin/sudo", ["-n", "-k", "-l", "/usr/bin/pmset", "-a", "disablesleep", value])) != nil
         }
     }
 
@@ -418,6 +422,10 @@ func selfTest() -> Int32 {
     if let defaults = UserDefaults(suiteName: suite),
        let boundary = Calendar.current.dateInterval(of: .weekOfYear, for: now)?.end {
         defer { defaults.removePersistentDomain(forName: suite) }
+        check("no setup for existing access", !PermissionSetup.shouldOfferSetup(needsAccess: false, defaults: defaults))
+        check("offer setup for a new account", PermissionSetup.shouldOfferSetup(needsAccess: true, defaults: defaults))
+        defaults.set(true, forKey: "offeredSleepAccess")
+        check("remember a deferred setup", !PermissionSetup.shouldOfferSetup(needsAccess: true, defaults: defaults))
         var total = WeeklyTotal(defaults: defaults, now: now)
         total.record(from: now.addingTimeInterval(10), to: now.addingTimeInterval(70))
         check("weekly total persists", WeeklyTotal(defaults: defaults, now: now).seconds(at: now.addingTimeInterval(70), since: nil) == 60)
@@ -561,10 +569,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
         // Recover before starting timers or accepting commands.
         if !owner.recover() {
             recoveryPending = true
-            needsSetup = true
             powerError = "Sleep recovery is pending. Check access and choose Off."
         }
-        needsSetup = needsSetup || !PermissionSetup.available()
+        needsSetup = !PermissionSetup.available()
         thermalBlocked = Safety.tooHot(ProcessInfo.processInfo.thermalState)
         thermalObserver = NotificationCenter.default.addObserver(
             forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main
@@ -610,6 +617,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
         refresh()
         batteryChanged()
         syncIconAnimation()
+        DispatchQueue.main.async { [weak self] in
+            guard let self, PermissionSetup.shouldOfferSetup(needsAccess: self.needsSetup) else { return }
+            self.setUpSleepAccess()
+        }
     }
 
     private var shouldAnimateIcon: Bool {
@@ -794,18 +805,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
         } else if popover.isShown {
             popover.performClose(nil)
         } else {
-            refresh()
-            login = SMAppService.mainApp.status
-            dragFraction = countdownFraction(at: Date())
-            dragStop = selectedStop ?? SliderStop.from(fraction: dragFraction)
-            isDragging = false
-            let host = NSHostingController(rootView: Panel(model: self))
-            host.view.setFrameSize(host.view.fittingSize)
-            popover.contentSize = host.view.fittingSize
-            popover.contentViewController = host
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            popover.contentViewController?.view.window?.makeKey()
+            showPanel(from: button)
         }
+    }
+
+    private func showPanel(from button: NSStatusBarButton) {
+        refresh()
+        login = SMAppService.mainApp.status
+        dragFraction = countdownFraction(at: Date())
+        dragStop = selectedStop ?? SliderStop.from(fraction: dragFraction)
+        isDragging = false
+        let host = NSHostingController(rootView: Panel(model: self))
+        host.view.setFrameSize(host.view.fittingSize)
+        popover.contentSize = host.view.fittingSize
+        popover.contentViewController = host
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
     }
 
     func popoverDidClose(_ notification: Notification) {
@@ -1005,28 +1020,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
     }
 
     func setUpSleepAccess() {
-        guard !settingUp else { return }
+        guard needsSetup, !settingUp else { return }
+        settingUp = true
+        UserDefaults.standard.set(true, forKey: "offeredSleepAccess")
         let alert = NSAlert()
         alert.messageText = "Allow Lidless to control sleep?"
-        alert.informativeText = "macOS will ask an administrator to allow this account to turn system sleep on and off. Other programs running as you can also use those two commands. Existing rules are left unchanged."
-        alert.addButton(withTitle: "Continue")
-        alert.addButton(withTitle: "Cancel")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        settingUp = true
+        alert.informativeText = """
+        Lidless needs one-time administrator approval to turn system sleep on and off. Other apps running as you can also use these two commands without a password.
+
+        You can set this up later from the cup in the menu bar.
+        """
+        alert.addButton(withTitle: "Set Up Sleep Access")
+        alert.addButton(withTitle: "Not Now").keyEquivalent = "\u{1b}"
+        if #available(macOS 14, *) { NSApp.activate() }
+        else { NSApp.activate(ignoringOtherApps: true) }
+        guard alert.runModal() == .alertFirstButtonReturn else {
+            settingUp = false
+            return
+        }
         setupMessage = nil
         Task {
             let message: String? = await Task.detached {
                 do { try PermissionSetup.authorize(); return nil }
-                catch { return error.localizedDescription }
+                catch {
+                    if error.localizedDescription.contains("(-128)") { return "Setup canceled. You can try again here." }
+                    return "Setup couldn’t finish. Try again or ask your administrator to check sleep access."
+                }
             }.value
             settingUp = false
-            needsSetup = !PermissionSetup.available()
-            setupMessage = needsSetup ? (message ?? "Access could not be verified. Review the setup instructions.") : "Sleep access is ready."
+            needsSetup = message != nil || !PermissionSetup.available()
+            setupMessage = needsSetup ? (message ?? "Couldn’t verify sleep access. Try again from the menu bar.") : "Sleep access is ready."
             if !needsSetup {
                 powerError = nil
                 if owner.ownsSleep && (recoveryPending || !owner.monitoring) { restore() }
             }
             refresh()
+            if !popover.isShown, let button = statusItem.button { showPanel(from: button) }
         }
     }
 
@@ -1093,6 +1122,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
         refresh()
         thermalChanged()
         guard !recoveryPending, !settingUp else { return }
+        if needsSetup {
+            guard PermissionSetup.available() else {
+                setUpSleepAccess()
+                return
+            }
+            needsSetup = false
+        }
         let blocked = lowBattery
         guard Safety.canStart(current: awake, owned: owner.ownsSleep, hot: thermalBlocked, batteryBlocked: blocked) else {
             if blocked && owner.ownsSleep { restore(reason: "Battery below 20%") }
@@ -1165,6 +1201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
         session = next
         guard let next else { return }
         armDeadline(next.end)
+        requestTimerAlerts()
         scheduleWarning()
     }
 
@@ -1191,18 +1228,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
                                                                 intentIdentifiers: [], options: [])])
         notices.removeAllPendingNotificationRequests()
         notices.removeAllDeliveredNotifications()
-        notices.requestAuthorization(options: [.alert]) { granted, error in
+        notices.getNotificationSettings { settings in
+            let status = settings.authorizationStatus
+            DispatchQueue.main.async {
+                if status == .authorized { self.alertsAllowed = true }
+                if status == .denied { self.notificationsDenied = true }
+            }
+        }
+    }
+
+    // Keep the optional timer notification prompt separate from first-launch setup.
+    private func requestTimerAlerts() {
+        guard !alertsAllowed, !notificationsDenied else { return }
+        notices.requestAuthorization(options: [.alert]) { granted, _ in
             DispatchQueue.main.async {
                 self.alertsAllowed = granted
                 self.notificationsDenied = !granted
                 if granted { self.scheduleWarning() }
-            }
-        }
-        notices.getNotificationSettings { settings in
-            DispatchQueue.main.async {
-                if settings.authorizationStatus == .denied {
-                    self.notificationsDenied = true
-                }
             }
         }
     }

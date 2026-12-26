@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.svg" width="80" alt="Lidless coffee cup">
+  <img src="assets/logo.svg" width="152" alt="Lidless coffee cup">
 </p>
 
 <h1 align="center">Lidless</h1>
@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="#installation"><strong>Install with Homebrew</strong></a> ·
-  <a href="#download-the-dmg">Download the DMG</a> ·
+  <a href="https://github.com/Anuj-er/Lidless/releases/latest">Download for macOS</a> ·
   <a href="#one-time-setup">First launch</a>
 </p>
 
@@ -21,7 +21,9 @@
 
 ## Installation
 
-**macOS 13 or later · Apple silicon or Intel.** Choose one way to install v2.0.0.
+**macOS 13 or later · Apple silicon and Intel** · [Latest release](https://github.com/Anuj-er/Lidless/releases/latest)
+
+Choose Homebrew or the DMG. Both include the same in-app setup.
 
 ### Homebrew
 
@@ -31,42 +33,33 @@ Run these commands in Terminal. If you need Apple’s Command Line Tools, run `x
 brew tap anuj-er/tap
 brew trust anuj-er/tap
 brew install lidless
+open "$(brew --prefix lidless)/Lidless.app"
 ```
 
 To trust only Lidless, replace the second line with `brew trust --formula anuj-er/tap/lidless`.
-Then complete the [one-time setup](#one-time-setup).
+Already installed? Quit Lidless, then run `brew update && brew upgrade lidless`.
 
 ### Download the DMG
 
-1. Download [Lidless-2.0.0.dmg](https://github.com/Anuj-er/Lidless/releases/download/v2.0.0/Lidless-2.0.0.dmg).
+1. Download [Lidless-2.1.0.dmg](https://github.com/Anuj-er/Lidless/releases/download/v2.1.0/Lidless-2.1.0.dmg).
 2. Open the DMG, drag **Lidless** to **Applications**, then eject the disk.
-3. Complete the [one-time setup](#one-time-setup) below.
+3. Open **Lidless** from Applications.
 
 The app is ad-hoc signed and hasn’t been notarized by Apple. If macOS blocks it,
 verify the download and follow [Apple’s instructions](https://support.apple.com/en-us/102445).
 
 ## One-time setup
 
-Lidless needs permission to turn system sleep on and off. This rule lets **any
-app running as your account** use those two commands without a password.
-On a managed Mac, ask your administrator first.
-If you already have a rule, [review it before editing](docs/SECURITY.md#existing-permissions).
+**Lidless handles setup inside the app.** No Terminal commands or configuration files are needed for this step.
 
-1. Run `id -un` in Terminal to find your username.
-2. Run `sudo visudo -f /etc/sudoers.d/lidless`.
-3. Add the line below, replacing `YOUR_USERNAME` with your username. Save and exit.
+1. On first launch, choose **Set Up Sleep Access**.
+2. Approve the macOS administrator prompt. You’re ready to use the menu-bar cup.
 
-```sudoers
-YOUR_USERNAME ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1
-```
+Already have access? Lidless skips setup. If you choose **Not Now**, click the cup
+and select **Set Up Sleep Access…** whenever you’re ready.
 
-Check the rule with `sudo visudo -cf /etc/sudoers.d/lidless` before opening Lidless.
-
-Open **Lidless** from Applications. If you used Homebrew, launch it from Terminal.
-
-```bash
-open "$(brew --prefix lidless)/Lidless.app"
-```
+The [permission](docs/SECURITY.md#permission-boundary) lets apps running under
+your account turn system sleep on and off. Lidless leaves existing rules unchanged.
 
 ## Using Lidless
 
@@ -80,12 +73,13 @@ Click the **cup in the menu bar**. Choose **30m** to try a timer, then select
 | Until an app quits | **Settings → Watch an app** and pick the app |
 
 When unplugged, **Battery guard** tries to restore normal sleep below 20%.
+Lidless also tries to restore sleep if it crashes or macOS reports serious heat.
 Keep your Mac on a hard, ventilated surface. **Confirm normal sleep before putting it in a bag.**
 
 ## Troubleshooting
 
 - **No window?** Look for the cup in the menu bar. Lidless has no Dock icon.
-- **Can’t start a timer?** Check your battery level and the [permission rule](#one-time-setup).
+- **Can’t start a timer?** Check the cup for a battery, temperature or [sleep access](#one-time-setup) warning.
 - **Sleep still disabled after a crash?** Choose **Off** or follow the [manual recovery steps](docs/SECURITY.md#restore-normal-sleep).
 
 <details>
@@ -105,10 +99,9 @@ After removing the last copy, [remove its permission rule](docs/SECURITY.md#remo
 </details>
 
 <details>
-<summary><strong>Try the v2.1 preview</strong></summary>
+<summary><strong>Preview builds and source installation</strong></summary>
 
-The main branch includes guided setup, crash recovery and thermal protection.
-Quit any running copy before testing the preview.
+Quit any running copy before switching installations.
 
 **Download the preview.** Sign in to GitHub, open the latest successful
 [Build DMG run on main](https://github.com/Anuj-er/Lidless/actions/workflows/build.yml?query=branch%3Amain+event%3Apush)
@@ -124,8 +117,7 @@ and run the following from the project folder.
 open "$HOME/Applications/Lidless.app"
 ```
 
-Click the cup and choose **Set Up Sleep Access…** if prompted. The app
-asks for administrator approval and leaves existing rules untouched.
+Follow the same [in-app setup](#one-time-setup) when Lidless opens.
 
 </details>
 

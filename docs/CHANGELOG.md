@@ -1,9 +1,10 @@
 # Changelog
 
-## 2.1.0 — unreleased
+## [2.1.0](https://github.com/Anuj-er/Lidless/releases/tag/v2.1.0) — 2026-12-26
 
-- Set up sleep access from the menu bar. The new rule covers only the two
-  sleep commands and leaves existing permissions alone.
+- Offer sleep access automatically on first launch. Approve it in macOS
+  or choose **Not Now** and finish setup from the menu bar.
+- Ask for notification permission when the first timer starts.
 - Retry sleep recovery after a crash and again at the next launch.
 - End active sessions and block new ones when macOS reports serious or
   critical thermal pressure.
@@ -12,8 +13,7 @@
 - Show shortcut, login, battery monitoring, and notification errors in Settings.
 - Use the README cup icon for the app and installer. The DMG now opens
   with a Retina background and a shortcut to Applications.
-- Support opt-in Sparkle updates for distribution builds. Homebrew and
-  local builds continue to use manual updates.
+- The v2.1.0 DMG is ad-hoc signed. Update it manually or use Homebrew.
 
 ## [2.0.0](https://github.com/Anuj-er/Lidless/releases/tag/v2.0.0) — 2026-12-23
 

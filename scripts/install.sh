@@ -9,4 +9,4 @@ fi
 ./scripts/build.sh
 
 echo 'Launch with: open ~/Applications/Lidless.app'
-echo 'Click the menu-bar cup and choose Set Up Sleep Access if prompted.'
+echo 'Lidless offers sleep access on first launch. Choose Set Up Sleep Access and approve in macOS.'

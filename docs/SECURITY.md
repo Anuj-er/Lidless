@@ -43,8 +43,11 @@ sleep commands. Any process running as that user can invoke those commands
 as root without a password. The permission applies to the account, including
 other programs running under it.
 
-The v2.1 **Set Up Sleep Access…** button explains the permission and requests
-administrator authorization through macOS. The setup script uses the calling
+On first launch, Lidless offers to set up sleep access if it is missing.
+Choosing **Set Up Sleep Access** opens the macOS administrator prompt.
+**Not Now** leaves permissions unchanged. You can retry from the menu bar.
+
+The setup script uses the calling
 account's numeric user ID, checks the proposed rule with `visudo`, then installs
 `/private/etc/sudoers.d/lidless` as `root:wheel` with mode `0440`. It refuses
 to overwrite an existing file and validates the full configuration afterward.
@@ -61,7 +64,14 @@ sudo cat /etc/sudoers.d/lidless
 ```
 
 If the file contains only your Lidless entry, use `sudo visudo -f /etc/sudoers.d/lidless`
-to **replace** the broad entry with the two-command rule in the README.
+to **replace** the broad entry with the following rule. Substitute the account
+name from `id -un` for `YOUR_USERNAME` and keep the rule on one line.
+
+```sudoers
+YOUR_USERNAME ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1
+```
+
+Validate the result with `sudo visudo -cf /etc/sudoers.d/lidless` before use.
 Adding a narrow rule while leaving the old grant in place preserves the
 broader permission. Ask the administrator about shared or managed entries.
 
