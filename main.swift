@@ -112,7 +112,6 @@ enum SliderStop: Int, CaseIterable, Identifiable {
     }
 }
 
-
 struct Session: Equatable {
     let start: Date
     let end: Date
@@ -140,6 +139,40 @@ struct Session: Equatable {
     func extended(at now: Date) -> Session? {
         guard now < end else { return nil }
         return Session(start: start, end: end.addingTimeInterval(3600), preset: nil)
+    }
+}
+
+struct WeeklyTotal {
+    private let defaults: UserDefaults
+    private var week: Date
+    private var saved: TimeInterval
+
+    private static func start(of date: Date) -> Date {
+        Calendar.current.dateInterval(of: .weekOfYear, for: date)?.start ?? date
+    }
+
+    init(defaults: UserDefaults = .standard, now: Date = Date()) {
+        self.defaults = defaults
+        let previousWeek = defaults.object(forKey: "awakeWindowStart") as? Date
+        week = previousWeek ?? Self.start(of: now)
+        saved = defaults.double(forKey: "awakeSecondsThisWeek")
+        // Older builds saved a total without recording its week.
+        if previousWeek == nil {
+            defaults.set(week, forKey: "awakeWindowStart")
+        }
+    }
+
+    func seconds(at now: Date, since: Date?) -> TimeInterval {
+        let start = Self.start(of: now)
+        let elapsed = now.timeIntervalSince(max(start, since ?? now))
+        return (week == start ? saved : 0) + max(0, elapsed)
+    }
+
+    mutating func record(from since: Date, to now: Date) {
+        saved = seconds(at: now, since: since)
+        week = Self.start(of: now)
+        defaults.set(week, forKey: "awakeWindowStart")
+        defaults.set(saved, forKey: "awakeSecondsThisWeek")
     }
 }
 
@@ -381,6 +414,17 @@ func selfTest() -> Int32 {
     check("failed change to forever keeps deadline", Session.afterStart(previous: timer, requested: nil, actual: nil, failed: true) == timer)
     check("unverified start keeps safety deadline", Session.afterStart(previous: nil, requested: timer, actual: nil, failed: true) == timer)
     check("verified normal sleep cancels timer", Session.afterStart(previous: timer, requested: timer, actual: false, failed: true) == nil)
+    let suite = "com.anuj.lidless.tests." + UUID().uuidString
+    if let defaults = UserDefaults(suiteName: suite),
+       let boundary = Calendar.current.dateInterval(of: .weekOfYear, for: now)?.end {
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var total = WeeklyTotal(defaults: defaults, now: now)
+        total.record(from: now.addingTimeInterval(10), to: now.addingTimeInterval(70))
+        check("weekly total persists", WeeklyTotal(defaults: defaults, now: now).seconds(at: now.addingTimeInterval(70), since: nil) == 60)
+        check("new week resets total", total.seconds(at: boundary, since: nil) == 0)
+        total.record(from: boundary.addingTimeInterval(-60), to: boundary.addingTimeInterval(30))
+        check("session spanning two weeks", total.seconds(at: boundary.addingTimeInterval(30), since: nil) == 30)
+    } else { failures += 1; print("FAIL  weekly counter test setup") }
     let low = Battery(unplugged: true, percent: 19)
     check("below 20% on battery", Battery.blocksAwake(enabled: true, reading: low))
     check("exactly 20% allowed", !Battery.blocksAwake(enabled: true, reading: Battery(unplugged: true, percent: 20)))
@@ -477,23 +521,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
     private var iconTimer: Timer?
     private var iconPhase: Double = 0
     private var displayAsleep = false
-    private(set) var bouncedAt = Date.distantPast
-    @Published private(set) var awake: Bool? {
-        didSet {
-            if let awake, let oldValue, awake != oldValue, popover.isShown { bouncedAt = Date() }
-        }
-    }
+    @Published private(set) var awake: Bool?
     @Published private(set) var session: Session?
     @Published private(set) var guardEnabled = UserDefaults.standard.object(forKey: "batteryGuard") as? Bool ?? true
     @Published private(set) var login = SMAppService.mainApp.status
     @Published private(set) var powerError: String?
     @Published private(set) var noticeError: String?
     @Published private(set) var loginError: String?
-    @Published private(set) var integrationErrors: [String] = []
+    @Published private(set) var shortcutError: String?
+    @Published private(set) var batteryError: String?
     @Published private(set) var notificationsDenied = false
     @Published private(set) var batteryPercent: Int?
-    @Published private(set) var awakeSecondsThisWeek: Double =
-        UserDefaults.standard.double(forKey: "awakeSecondsThisWeek")
+    private var awakeTotal = WeeklyTotal()
     private var awakeSince: Date?
     @Published private(set) var isDragging = false
     @Published private(set) var dragFraction: Double = 0.0
@@ -551,7 +590,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
         if let powerSource {
             CFRunLoopAddSource(CFRunLoopGetMain(), powerSource, .commonModes)
         } else {
-            integrationErrors.append("Battery monitoring unavailable.")
+            batteryError = "Battery notifications unavailable."
         }
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(resume(_:)),
             name: NSWorkspace.didWakeNotification, object: nil)
@@ -684,10 +723,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
         }
     }
 
-    func selected(_ preset: Preset) -> Bool {
-        awake == true && (session == nil ? preset == .forever : session?.preset == preset)
-    }
-
     private func updateIconImage() {
         guard let button = statusItem.button else { return }
         if let awake { button.image = drawIcon(awake: awake, phase: iconPhase) }
@@ -695,18 +730,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
     }
 
     private func updateIcon() {
-        if awake == true, awakeSince == nil { awakeSince = Date() }
+        let now = Date()
+        if awake == true, awakeSince == nil { awakeSince = now }
         if awake != true, let since = awakeSince {
+            awakeTotal.record(from: since, to: now)
             awakeSince = nil
-            // Reset weekly counter each Monday-ish (7-day window from first use)
-            let defaults = UserDefaults.standard
-            let windowStart = defaults.object(forKey: "awakeWindowStart") as? Date ?? Date()
-            if Date().timeIntervalSince(windowStart) > 7 * 24 * 3600 {
-                defaults.set(Date(), forKey: "awakeWindowStart")
-                awakeSecondsThisWeek = 0
-            }
-            awakeSecondsThisWeek += Date().timeIntervalSince(since)
-            defaults.set(awakeSecondsThisWeek, forKey: "awakeSecondsThisWeek")
         }
         guard let button = statusItem.button else { return }
         updateIconImage()
@@ -717,21 +745,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
     func countdownFraction(at now: Date) -> Double {
         guard awake == true else { return 0.0 }
         guard let session else { return 1.0 }
-        let total = session.end.timeIntervalSince(session.start)
-        guard total > 0 else { return 0.0 }
-        let remaining = max(0, session.end.timeIntervalSince(now))
-        let ratio = min(1.0, max(0.0, remaining / total))
-        let stop = SliderStop.from(preset: session.preset)
-        return (Double(stop.index) * ratio) / 6.0
+        return SliderStop.from(preset: session.preset).fraction * session.fraction(at: now)
     }
 
-    func currentSliderStop(at now: Date) -> SliderStop {
-        guard awake == true else { return .off }
-        guard session != nil else { return .forever }
-        let fraction = countdownFraction(at: now)
-        return SliderStop.from(fraction: fraction)
+    var selectedStop: SliderStop? {
+        guard let awake else { return nil }
+        guard awake else { return .off }
+        guard let session else { return .forever }
+        return session.preset.map { SliderStop.from(preset: $0) }
     }
-
 
     func sliderDragChanged(to rawFraction: Double) {
         isDragging = true
@@ -748,30 +770,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
     }
 
     func sliderDragEnded() {
-        let stop = dragStop
+        guard isDragging else { return }
         isDragging = false
-        bouncedAt = Date()
-        selectStop(stop)
+        selectStop(dragStop)
     }
 
     func selectStop(_ stop: SliderStop) {
         dragFraction = stop.fraction
         dragStop = stop
         lastHapticStop = stop
-        bouncedAt = Date()
         if stop == .off {
             restore()
-        } else if stop == .forever {
-            start(.forever)
         } else if let preset = stop.preset {
             start(preset)
         }
-    }
-
-    func stepSlider(forward: Bool) {
-        let current = isDragging ? dragStop : currentSliderStop(at: Date())
-        let nextIndex = forward ? min(6, current.index + 1) : max(0, current.index - 1)
-        selectStop(SliderStop.from(index: nextIndex))
     }
 
     @objc private func clicked(_ button: NSStatusBarButton) {
@@ -785,7 +797,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
             refresh()
             login = SMAppService.mainApp.status
             dragFraction = countdownFraction(at: Date())
-            dragStop = currentSliderStop(at: Date())
+            dragStop = selectedStop ?? SliderStop.from(fraction: dragFraction)
             isDragging = false
             let host = NSHostingController(rootView: Panel(model: self))
             host.view.setFrameSize(host.view.fittingSize)
@@ -797,6 +809,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
     }
 
     func popoverDidClose(_ notification: Notification) {
+        stopRecordingShortcut()
         popover.contentViewController = nil
     }
 
@@ -816,7 +829,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
             let item = timers.addItem(withTitle: preset.label, action: #selector(choose(_:)), keyEquivalent: "")
             item.tag = preset.rawValue
             item.target = self
-            item.state = selected(preset) ? .on : .off
+            item.state = selectedStop?.preset == preset ? .on : .off
         }
         menu.addItem(withTitle: "Keep Awake For", action: nil, keyEquivalent: "").submenu = timers
         menu.addItem(.separator())
@@ -850,7 +863,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
         let modifiers = UInt32(UserDefaults.standard.object(forKey: "shortcutModifiers") as? Int ?? (controlKey | optionKey))
         if installed != noErr || RegisterEventHotKey(keyCode, modifiers, id,
                                                     target, 0, &hotKey) != noErr {
-            integrationErrors.append("\(shortcutLabel) is unavailable. Check other keyboard shortcuts.")
+            shortcutError = "\(shortcutLabel) is unavailable. Choose another shortcut."
         }
     }
 
@@ -863,9 +876,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
         let id = EventHotKeyID(signature: 0x536C5470, id: 1)
         if RegisterEventHotKey(UInt32(keyCode), UInt32(carbonModifiers), id,
                                GetApplicationEventTarget(), 0, &hotKey) != noErr {
-            integrationErrors = ["\(label) is unavailable. It may clash with another app."]
+            shortcutError = "\(label) is unavailable. Choose another shortcut."
         } else {
-            integrationErrors = []
+            shortcutError = nil
         }
     }
 
@@ -881,7 +894,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
             let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
             guard !flags.isEmpty,
                   let chars = event.charactersIgnoringModifiers, !chars.isEmpty else {
-                return nil // wait for a real combo with a modifier
+                return nil
             }
             var carbon = 0
             var label = ""
@@ -923,8 +936,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
         try? task.run()
     }
 
-    var awakeStatsText: String {
-        let live = awakeSecondsThisWeek + (awakeSince.map { Date().timeIntervalSince($0) } ?? 0)
+    func awakeStatsText(at now: Date) -> String {
+        let live = awakeTotal.seconds(at: now, since: awakeSince)
         if live < 3600 { return "Awake \(Int(live / 60))m this week" }
         return String(format: "Awake %.1fh this week", live / 3600)
     }
@@ -977,7 +990,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
         let closed = DisplayBrightness.lidClosed
         if closed, !lidWasClosed {
             savedBrightness = DisplayBrightness.get()
-            DisplayBrightness.set(0) // fully black: maximum energy saving
+            DisplayBrightness.set(0)
         } else if !closed, lidWasClosed, let saved = savedBrightness {
             DisplayBrightness.set(saved)
             savedBrightness = nil
@@ -1211,7 +1224,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
         content.body = body
         content.categoryIdentifier = category
         notices.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger)) { error in
-            if let error { DispatchQueue.main.async { self.noticeError = error.localizedDescription } }
+            let message = error?.localizedDescription
+            DispatchQueue.main.async { self.noticeError = message }
         }
     }
 
@@ -1254,7 +1268,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject, NSPo
     func applicationWillTerminate(_ notification: Notification) {
         if let thermalObserver { NotificationCenter.default.removeObserver(thermalObserver) }
         iconTimer?.invalidate()
-        iconTimer = nil
+        lidTimer?.invalidate()
+        stopRecordingShortcut()
         if let hotKey { UnregisterEventHotKey(hotKey) }
         if let handler { RemoveEventHandler(handler) }
         if let powerSource { CFRunLoopSourceInvalidate(powerSource) }
@@ -1267,13 +1282,12 @@ struct Panel: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion || model.isDragging)) { tick in
+        TimelineView(.periodic(from: .now, by: 1)) { tick in
             let now = tick.date
             let fraction = model.isDragging ? model.dragFraction : model.countdownFraction(at: now)
-            let currentStop = model.isDragging ? model.dragStop : model.currentSliderStop(at: now)
+            let currentStop = model.isDragging ? model.dragStop : model.selectedStop
 
             VStack(alignment: .leading, spacing: 8) {
-                // Header (Cup 54pt, 15pt semibold title, 12.5pt subtitle, trailing toggle)
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Keep awake")
@@ -1324,22 +1338,10 @@ struct Panel: View {
                     Text(message).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
 
-                // Time Slider section
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        let title: String = {
-                            if model.isDragging {
-                                return model.dragStop.liveTitle
-                            } else if model.awake == true {
-                                if let session = model.session, session.end > now {
-                                    return SliderStop.from(preset: session.preset).liveTitle
-                                }
-                                return "Awake indefinitely"
-                            } else {
-                                return "Stay awake for"
-                            }
-                        }()
-                        Text(title)
+                        let title = currentStop?.liveTitle ?? model.summary
+                        Text(model.isDragging || model.awake == true ? title : "Stay awake for")
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(model.awake == true || model.isDragging ? Color(nsColor: .controlAccentColor) : Color.secondary)
 
@@ -1349,20 +1351,12 @@ struct Panel: View {
                     TimeSliderView(
                         fraction: fraction,
                         currentStop: currentStop,
-                        isDragging: model.isDragging,
-                        awake: model.awake == true,
-                        bouncedAt: model.bouncedAt,
-                        reduceMotion: reduceMotion,
+                        accessibilityValue: currentStop?.spokenText ?? model.summary,
                         onDragChanged: { rawF in model.sliderDragChanged(to: rawF) },
                         onDragEnded: { model.sliderDragEnded() },
                         onSelectStop: { stop in
                             withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.7)) {
                                 model.selectStop(stop)
-                            }
-                        },
-                        onStep: { forward in
-                            withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.7)) {
-                                model.stepSlider(forward: forward)
                             }
                         }
                     )
@@ -1372,7 +1366,7 @@ struct Panel: View {
                     .overlay(Color.primary.opacity(0.08))
 
                 Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { model.settingsExpanded.toggle() }
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { model.settingsExpanded.toggle() }
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "gearshape").font(.system(size: 11))
@@ -1389,157 +1383,12 @@ struct Panel: View {
                 .help("Show or hide Lidless settings")
 
                 if model.settingsExpanded {
-                // Settings rows
-                VStack(spacing: 8) {
-                    HStack(spacing: 10) {
-                            Image(systemName: "battery.25")
-                                .font(.system(size: 14))
-                                .frame(width: 20)
-                                .foregroundStyle(.secondary)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Battery guard").font(.system(size: 13.5)).help("Restores normal sleep if battery drops below 20% while unplugged")
-                                Text(model.batteryPercent.map { "\($0)% · guard at 20%" } ?? "Below 20% unplugged")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Toggle("Battery guard", isOn: Binding(
-                                get: { model.guardEnabled },
-                                set: { model.setGuard($0) }
-                            ))
-                            .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Color(nsColor: .controlAccentColor))
+                    settings
+                    if let error = model.batteryError ?? model.shortcutError ?? model.loginError ?? model.noticeError {
+                        Text(error).font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-
-                    HStack(spacing: 10) {
-                            Image(systemName: "power")
-                                .font(.system(size: 14))
-                                .frame(width: 20)
-                                .foregroundStyle(.secondary)
-                            Text("Launch at login").font(.system(size: 13.5)).help("Start Lidless automatically when you log in")
-                            Spacer()
-                            Toggle("Launch at login", isOn: Binding(
-                                get: { model.login == .enabled },
-                                set: { model.setLogin($0) }
-                            ))
-                            .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Color(nsColor: .controlAccentColor))
-                    }
-                }
-
-                VStack(spacing: 8) {
-                    HStack(spacing: 10) {
-                        Image(systemName: "speaker.wave.2")
-                            .font(.system(size: 13)).frame(width: 20).foregroundStyle(.secondary)
-                        Text("Toggle sound").font(.system(size: 13.5)).help("Play a soft chime when awake mode toggles")
-                        Spacer()
-                        Toggle("Toggle sound", isOn: Binding(
-                            get: { model.soundEnabled }, set: { model.setSound($0) }))
-                            .labelsHidden().toggleStyle(.switch).controlSize(.small)
-                            .tint(Color(nsColor: .controlAccentColor))
-                    }
-                    HStack(spacing: 10) {
-                        Image(systemName: "keyboard")
-                            .font(.system(size: 13)).frame(width: 20).foregroundStyle(.secondary)
-                        Text("Shortcut").font(.system(size: 13.5))
-                            .help("Keyboard shortcut that toggles awake mode from anywhere")
-                        Spacer()
-                        Button(model.recordingShortcut ? "Press keys…" : model.shortcutLabel) {
-                            model.startRecordingShortcut()
-                        }
-                        .buttonStyle(.bordered).controlSize(.small)
-                        .help(model.recordingShortcut
-                              ? "Press any key combination, or Escape to cancel"
-                              : "Click, then press any key combination to set your shortcut")
-                    }
-                    HStack(spacing: 10) {
-                        Image(systemName: "app.badge")
-                            .font(.system(size: 13)).frame(width: 20).foregroundStyle(.secondary)
-                        Text(model.watchedAppName.map { "Watching \($0)" } ?? "Watch an app")
-                            .font(.system(size: 13.5)).lineLimit(1)
-                        Spacer()
-                        Menu {
-                            ForEach(model.runningApps, id: \.processIdentifier) { app in
-                                Button(app.localizedName ?? "App") { model.watchApp(app) }
-                            }
-                            if model.watchedAppName != nil {
-                                Divider()
-                                Button("Stop watching") { model.watchApp(nil) }
-                            }
-                        } label: {
-                            Image(systemName: "chevron.up.chevron.down")
-                                .font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
-                        }
-                        .menuStyle(.borderlessButton).fixedSize()
-                    }
-                }
-
-                if model.login == .requiresApproval {
-                    Button("Approve in Login Items…") { SMAppService.openSystemSettingsLoginItems() }
-                        .font(.system(size: 11.5))
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
-                }
-
-                Button { model.sleepDisplayNow() } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "moon.zzz")
-                            .font(.system(size: 13)).frame(width: 20)
-                            .foregroundStyle(.secondary)
-                        Text("Sleep display now").font(.system(size: 13.5)).help("Turn the screen off now while the Mac stays awake")
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-
-                HStack(spacing: 10) {
-                    Image(systemName: "sun.min")
-                        .font(.system(size: 13)).frame(width: 20).foregroundStyle(.secondary)
-                    Text("Dim on lid close").font(.system(size: 13.5))
-                        .help("When you close the lid in awake mode, brightness drops to minimum and restores when you open it")
-                    Spacer()
-                    Toggle("Dim on lid close", isOn: Binding(
-                        get: { model.dimOnLidClose }, set: { model.setDimOnLidClose($0) }))
-                        .labelsHidden().toggleStyle(.switch).controlSize(.small)
-                        .tint(Color(nsColor: .controlAccentColor))
-                }
-
-                // Notifications off - quiet line (Bug 3 fix)
-                if model.notificationsDenied {
-                    HStack(spacing: 6) {
-                        Image(systemName: "bell.slash")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                        Text("Notifications off")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Settings…") {
-                            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.notifications") {
-                                NSWorkspace.shared.open(url)
-                            }
-                        }
-                        .font(.system(size: 11.5))
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
-                    }
-                    .padding(.top, 1)
-                }
-
-                #if LIDLESS_UPDATES
-                Toggle("Automatic updates", isOn: Binding(
-                    get: { model.automaticUpdates }, set: { model.setAutomaticUpdates($0) }))
-                    .toggleStyle(.switch).controlSize(.small)
-                    .help("Check for signed Lidless updates and download them automatically.")
-                Button("Check for Updates…", action: model.checkForUpdates).controlSize(.small)
-                #else
-                Link("View releases", destination: URL(string: "https://github.com/Anuj-er/Lidless/releases")!)
-                    .font(.caption)
-                #endif
-
-                    Text(model.awakeStatsText)
+                    Text(model.awakeStatsText(at: now))
                         .font(.system(size: 11)).foregroundStyle(.tertiary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -1547,7 +1396,6 @@ struct Panel: View {
                 Divider()
                     .overlay(Color.primary.opacity(0.08))
 
-                // Footer
                 HStack {
                     Text(model.shortcutLabel)
                         .foregroundStyle(.secondary)
@@ -1563,34 +1411,170 @@ struct Panel: View {
             .frame(width: 260)
             .fixedSize(horizontal: false, vertical: true)
             .background(GeometryReader { geometry in
-                Color.clear.onChange(of: geometry.size) { size in model.fitPanel(size) }
+                Color.clear.task(id: geometry.size) { model.fitPanel(geometry.size) }
             })
         }
     }
-}
 
-extension View {
     @ViewBuilder
-    func disableFocusRing() -> some View {
-        if #available(macOS 14.0, *) {
-            self.focusEffectDisabled()
-        } else {
-            self
+    private var settings: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                Image(systemName: "battery.25")
+                    .font(.system(size: 14))
+                    .frame(width: 20)
+                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Battery guard").font(.system(size: 13.5)).help("Restores normal sleep if battery drops below 20% while unplugged")
+                    Text(model.batteryPercent.map { "\($0)% · guard at 20%" } ?? "Below 20% unplugged")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Toggle("Battery guard", isOn: Binding(
+                    get: { model.guardEnabled },
+                    set: { model.setGuard($0) }
+                ))
+                .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Color(nsColor: .controlAccentColor))
+            }
+
+            HStack(spacing: 10) {
+                Image(systemName: "power")
+                    .font(.system(size: 14))
+                    .frame(width: 20)
+                    .foregroundStyle(.secondary)
+                Text("Launch at login").font(.system(size: 13.5)).help("Start Lidless automatically when you log in")
+                Spacer()
+                Toggle("Launch at login", isOn: Binding(
+                    get: { model.login == .enabled },
+                    set: { model.setLogin($0) }
+                ))
+                .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Color(nsColor: .controlAccentColor))
+            }
         }
+
+        VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                Image(systemName: "speaker.wave.2")
+                    .font(.system(size: 13)).frame(width: 20).foregroundStyle(.secondary)
+                Text("Toggle sound").font(.system(size: 13.5)).help("Play a soft chime when awake mode toggles")
+                Spacer()
+                Toggle("Toggle sound", isOn: Binding(
+                    get: { model.soundEnabled }, set: { model.setSound($0) }))
+                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    .tint(Color(nsColor: .controlAccentColor))
+            }
+            HStack(spacing: 10) {
+                Image(systemName: "keyboard")
+                    .font(.system(size: 13)).frame(width: 20).foregroundStyle(.secondary)
+                Text("Shortcut").font(.system(size: 13.5))
+                    .help("Keyboard shortcut that toggles awake mode from anywhere")
+                Spacer()
+                Button(model.recordingShortcut ? "Press keys…" : model.shortcutLabel) {
+                    model.startRecordingShortcut()
+                }
+                .buttonStyle(.bordered).controlSize(.small)
+                .help(model.recordingShortcut
+                      ? "Press any key combination, or Escape to cancel"
+                      : "Click, then press any key combination to set your shortcut")
+            }
+            HStack(spacing: 10) {
+                Image(systemName: "app.badge")
+                    .font(.system(size: 13)).frame(width: 20).foregroundStyle(.secondary)
+                Text(model.watchedAppName.map { "Watching \($0)" } ?? "Watch an app")
+                    .font(.system(size: 13.5)).lineLimit(1)
+                Spacer()
+                Menu {
+                    ForEach(model.runningApps, id: \.processIdentifier) { app in
+                        Button(app.localizedName ?? "App") { model.watchApp(app) }
+                    }
+                    if model.watchedAppName != nil {
+                        Divider()
+                        Button("Stop watching") { model.watchApp(nil) }
+                    }
+                } label: {
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                }
+                .menuStyle(.borderlessButton).fixedSize()
+            }
+        }
+
+        if model.login == .requiresApproval {
+            Button("Approve in Login Items…") { SMAppService.openSystemSettingsLoginItems() }
+                .font(.system(size: 11.5))
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+        }
+
+        Button { model.sleepDisplayNow() } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "moon.zzz")
+                    .font(.system(size: 13)).frame(width: 20)
+                    .foregroundStyle(.secondary)
+                Text("Sleep display now").font(.system(size: 13.5)).help("Turn the screen off now while the Mac stays awake")
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+
+        HStack(spacing: 10) {
+            Image(systemName: "sun.min")
+                .font(.system(size: 13)).frame(width: 20).foregroundStyle(.secondary)
+            Text("Dim on lid close").font(.system(size: 13.5))
+                .help("When you close the lid in awake mode, brightness drops to minimum and restores when you open it")
+            Spacer()
+            Toggle("Dim on lid close", isOn: Binding(
+                get: { model.dimOnLidClose }, set: { model.setDimOnLidClose($0) }))
+                .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                .tint(Color(nsColor: .controlAccentColor))
+        }
+
+        if model.notificationsDenied {
+            HStack(spacing: 6) {
+                Image(systemName: "bell.slash")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                Text("Notifications off")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Settings…") {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.notifications") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+                .font(.system(size: 11.5))
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+            }
+            .padding(.top, 1)
+        }
+
+        #if LIDLESS_UPDATES
+        Toggle("Automatic updates", isOn: Binding(
+            get: { model.automaticUpdates }, set: { model.setAutomaticUpdates($0) }))
+            .toggleStyle(.switch).controlSize(.small)
+            .help("Check for signed Lidless updates and download them automatically.")
+        Button("Check for Updates…", action: model.checkForUpdates).controlSize(.small)
+        #else
+        Link("View releases", destination: URL(string: "https://github.com/Anuj-er/Lidless/releases")!)
+            .font(.caption)
+        #endif
     }
 }
 
 struct TimeSliderView: View {
     let fraction: Double
-    let currentStop: SliderStop
-    let isDragging: Bool
-    let awake: Bool
-    let bouncedAt: Date
-    let reduceMotion: Bool
+    let currentStop: SliderStop?
+    let accessibilityValue: String
     let onDragChanged: (Double) -> Void
     let onDragEnded: () -> Void
     let onSelectStop: (SliderStop) -> Void
-    let onStep: (Bool) -> Void
 
     var body: some View {
         VStack(spacing: 4) {
@@ -1607,7 +1591,7 @@ struct TimeSliderView: View {
             .tint(Color(nsColor: .controlAccentColor))
             .padding(.horizontal, 2)
             .accessibilityLabel("Sleep timer")
-            .accessibilityValue(currentStop.spokenText)
+            .accessibilityValue(accessibilityValue)
             .help("Drag to choose how long the Mac stays awake")
 
             HStack {
@@ -1623,164 +1607,6 @@ struct TimeSliderView: View {
                     .buttonStyle(.plain)
                 }
             }
-        }
-    }
-
-}
-
-struct SliderCupThumb: View {
-    let stopIndex: Int
-    let isOff: Bool
-    let bouncedAt: Date
-    let reduceMotion: Bool
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { tick in
-            let elapsed = tick.date.timeIntervalSince(bouncedAt)
-            let bounce = !reduceMotion && elapsed >= 0 && elapsed < 0.36 ? -2.5 * sin(elapsed * 18) * exp(-elapsed * 6) : 0
-
-            Canvas { context, sz in
-                drawThumb(in: &context, size: sz, time: reduceMotion ? 0.5 : tick.date.timeIntervalSinceReferenceDate)
-            }
-            .frame(width: 28, height: 28)
-            .offset(y: bounce)
-        }
-    }
-
-    private func drawThumb(in context: inout GraphicsContext, size: CGSize, time: Double) {
-        let ink: Color = isOff ? .secondary : Color(nsColor: .controlAccentColor)
-        let scale = size.width / 40.0
-        context.scaleBy(x: scale, y: scale)
-        let stroke = StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round)
-
-        // Saucer
-        var saucer = Path()
-        saucer.move(to: CGPoint(x: 7, y: 34))
-        saucer.addQuadCurve(to: CGPoint(x: 31, y: 34), control: CGPoint(x: 19, y: 35.5))
-        context.stroke(saucer, with: .color(ink), style: stroke)
-
-        // Mug body
-        var mug = Path()
-        mug.move(to: CGPoint(x: 9, y: 16))
-        mug.addLine(to: CGPoint(x: 29, y: 16))
-        mug.addCurve(to: CGPoint(x: 23, y: 31), control1: CGPoint(x: 29, y: 27), control2: CGPoint(x: 27, y: 31))
-        mug.addLine(to: CGPoint(x: 15, y: 31))
-        mug.addCurve(to: CGPoint(x: 9, y: 16), control1: CGPoint(x: 11, y: 31), control2: CGPoint(x: 9, y: 27))
-        mug.closeSubpath()
-        context.fill(mug, with: .color(ink.opacity(isOff ? 0.08 : 0.16)))
-        context.stroke(mug, with: .color(ink), style: stroke)
-
-        // Handle
-        var handle = Path()
-        handle.move(to: CGPoint(x: 29, y: 19))
-        handle.addCurve(to: CGPoint(x: 28, y: 27), control1: CGPoint(x: 36, y: 17), control2: CGPoint(x: 36, y: 27))
-        context.stroke(handle, with: .color(ink), style: stroke)
-
-        // Eyes
-        let open = !isOff
-        for x in [15.0, 23.0] {
-            var eye = Path()
-            if open {
-                eye.move(to: CGPoint(x: x - 2, y: 23))
-                eye.addQuadCurve(to: CGPoint(x: x + 2, y: 23), control: CGPoint(x: x, y: 25))
-            } else {
-                eye.move(to: CGPoint(x: x - 2, y: 23))
-                eye.addQuadCurve(to: CGPoint(x: x + 2, y: 23), control: CGPoint(x: x, y: 21.5))
-            }
-            context.stroke(eye, with: .color(isOff ? .secondary : .primary.opacity(0.85)), style: stroke)
-        }
-
-        // Steam or Zzz
-        if isOff {
-            let drift = sin(time * 2)
-            let z = Text("Zzz").font(.system(size: 8, weight: .semibold)).foregroundColor(.secondary)
-            context.draw(z, at: CGPoint(x: 24 + drift, y: 9 - 1.5 * drift))
-        } else {
-            let curlCount = stopIndex <= 2 ? 1 : (stopIndex <= 4 ? 2 : 3)
-            let steamIntensity = CGFloat(stopIndex) / 6.0
-            let startXs: [CGFloat] = curlCount == 1 ? [19.0] : (curlCount == 2 ? [16.0, 22.0] : [14.0, 19.0, 24.0])
-
-            for (i, x) in startXs.enumerated() {
-                let phase = (time / 2.0 + Double(i) * 0.35).truncatingRemainder(dividingBy: 1.0)
-                let curlY = 14.5 - phase * (7.0 + 4.0 * steamIntensity)
-                let alpha = sin(phase * .pi) * (0.4 + 0.6 * steamIntensity)
-                let wave = sin(phase * 6.28) * 1.5
-
-                var curl = Path()
-                curl.move(to: CGPoint(x: x + wave, y: curlY))
-                curl.addCurve(
-                    to: CGPoint(x: x + wave, y: curlY - 5.5),
-                    control1: CGPoint(x: x + wave + 2.5, y: curlY - 2),
-                    control2: CGPoint(x: x + wave - 2.5, y: curlY - 3.5)
-                )
-                context.stroke(curl, with: .color(ink.opacity(alpha)), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
-            }
-        }
-    }
-}
-
-struct CupView: View {
-    let awake: Bool
-    let drowsiness: Double
-    let bouncedAt: Date
-    let size: CGFloat
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { tick in
-            let elapsed = tick.date.timeIntervalSince(bouncedAt)
-            let bounce = elapsed >= 0 && elapsed < 0.36 ? -2.5 * sin(elapsed * 18) * exp(-elapsed * 6) : 0
-            Canvas { context, sz in
-                drawCup(in: &context, size: sz, time: tick.date.timeIntervalSinceReferenceDate)
-            }
-            .frame(width: size, height: size)
-            .offset(y: bounce)
-        }
-    }
-
-    private func drawCup(in context: inout GraphicsContext, size: CGSize, time: Double) {
-        let ink: Color = awake ? Color(nsColor: .controlAccentColor) : .secondary
-        let scale = size.width / 52.0
-        context.scaleBy(x: scale, y: scale)
-        let stroke = StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
-
-        var mug = Path()
-        mug.move(to: CGPoint(x: 11, y: 21))
-        mug.addLine(to: CGPoint(x: 36, y: 21))
-        mug.addCurve(to: CGPoint(x: 28, y: 39), control1: CGPoint(x: 36, y: 34), control2: CGPoint(x: 34, y: 39))
-        mug.addLine(to: CGPoint(x: 19, y: 39))
-        mug.addCurve(to: CGPoint(x: 11, y: 21), control1: CGPoint(x: 13, y: 39), control2: CGPoint(x: 11, y: 34))
-        mug.closeSubpath()
-        context.fill(mug, with: .color(ink.opacity(0.10)))
-
-        mug.move(to: CGPoint(x: 36, y: 24))
-        mug.addCurve(to: CGPoint(x: 35, y: 34), control1: CGPoint(x: 46, y: 21), control2: CGPoint(x: 46, y: 34))
-
-        mug.move(to: CGPoint(x: 10, y: 42.5))
-        mug.addQuadCurve(to: CGPoint(x: 38, y: 42.5), control: CGPoint(x: 24, y: 44))
-        context.stroke(mug, with: .color(ink), style: stroke)
-
-        let open = awake ? max(0, 1 - drowsiness) : 0
-        for x in [19.5, 27.5] {
-            var lid = Path()
-            lid.move(to: CGPoint(x: x - 1.7 * (1 - open), y: 29 - open))
-            lid.addQuadCurve(to: CGPoint(x: x + 1.7 * (1 - open), y: 29 + open), control: CGPoint(x: x, y: 31 - 2 * open))
-            context.stroke(lid, with: .color(.primary.opacity(0.75)), style: stroke)
-        }
-
-        if awake {
-            for i in 0..<3 {
-                let phase = (time / 2.3 + Double(i) / 3).truncatingRemainder(dividingBy: 1)
-                let x = 17 + 6.5 * Double(i) + sin(phase * 6.28)
-                let y = 19 - phase * 7
-                var curl = Path()
-                curl.move(to: CGPoint(x: x, y: y))
-                curl.addCurve(to: CGPoint(x: x, y: y - 8), control1: CGPoint(x: x + 4, y: y - 3), control2: CGPoint(x: x - 4, y: y - 5))
-                context.stroke(curl, with: .color(ink.opacity(sin(phase * .pi))), style: StrokeStyle(lineWidth: 1.55, lineCap: .round))
-            }
-        } else {
-            let drift = sin(time * 2)
-            let z = Text("Zzz").font(.system(size: 10, weight: .medium)).foregroundColor(.secondary)
-            context.draw(z, at: CGPoint(x: 29 + drift, y: 12 - 2 * drift))
         }
     }
 }

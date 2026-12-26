@@ -2,29 +2,18 @@
 
 ## 2.1.0 — in review
 
-- Added guided sleep access for exactly two commands. Existing rules stay in place.
-- Added a helper that restores normal sleep after an unexpected exit and
-  retries on the next launch if necessary.
-- Stop Lidless sessions under serious or critical thermal pressure and
-  block new sessions until the Mac cools.
-- Added opt-in Sparkle updates to distribution builds, signed feed and image
-  tests, and a Developer ID signing and notarization workflow.
-- Kept Homebrew and ordinary local builds independent of the updater.
-
-### Packaging and documentation
-
-- Added a drag-and-drop DMG layout with a Retina background. The app,
-  mounted disk, and Homebrew package use the orange cup from the README.
-- Reworked installation, setup, troubleshooting, and removal instructions.
-  Added current light and dark previews and a release guide.
-- Added a local bundle check and a backup on replacement. Source builds
-  and the DMG now use the same packaged app icon.
-- Limited new setup permissions to the two sleep commands.
-  Existing permission files are left untouched. Source removal verifies
-  normal sleep and leaves shared permissions for manual review.
-- Updated the local build workflow to test the submitted revision and the
-  DMG workflow to package tagged source. Both continue to use tarballs.
-- Added a helper to update the Homebrew version, URL, and source checksum.
+- Set up sleep access from the menu bar. The new rule covers only the two
+  sleep commands and leaves existing permissions alone.
+- Retry sleep recovery after a crash and again at the next launch.
+- End active sessions and block new ones when macOS reports serious or
+  critical thermal pressure.
+- Keep the countdown running with Reduce Motion enabled, show the selected
+  duration until the timer ends, and reset awake time at the start of each week.
+- Show shortcut, login, battery monitoring, and notification errors in Settings.
+- Use the README cup icon for the app and installer. The DMG now opens
+  with a Retina background and a shortcut to Applications.
+- Support opt-in Sparkle updates for distribution builds. Homebrew and
+  local builds continue to use manual updates.
 
 ## [2.0.0](https://github.com/Anuj-er/Lidless/releases/tag/v2.0.0) — 2026-12-23
 

@@ -35,12 +35,9 @@ No account or analytics · [MIT license](LICENSE)
 
 ## Install
 
-**v2.1 is in review.** Homebrew and the public DMG still install v2.0.0.
-[Build this branch](#build-from-source) to try guided setup, crash recovery,
-and thermal protection. The preview uses the new cup icon and installer layout.
-
-Choose one method. If you already have Lidless, quit the running copy first.
-Running two copies can cause one to undo the other's sleep settings.
+Homebrew and the public DMG install **v2.0.0**. To try guided setup,
+crash recovery and thermal protection, [build the v2.1 preview](#build-from-source).
+Quit any running copy before switching installations.
 
 ### Homebrew
 
@@ -66,11 +63,11 @@ open "$(brew --prefix lidless)/Lidless.app"
 
 ### Download the DMG
 
-1. Download **Lidless-2.0.0.dmg** from the [v2.0.0 release](https://github.com/Anuj-er/Lidless/releases/tag/v2.0.0) or get the [latest release](https://github.com/Anuj-er/Lidless/releases/latest).
+1. Download [Lidless-2.0.0.dmg](https://github.com/Anuj-er/Lidless/releases/download/v2.0.0/Lidless-2.0.0.dmg).
 2. Open the disk image, drag **Lidless** to **Applications**, and eject the image.
 3. Complete the [one-time setup](#one-time-setup), then open **Lidless** from Applications.
 
-The v2.0.0 DMG contains a universal, ad-hoc signed app. It is not notarized.
+The v2.0.0 app is ad-hoc signed and has no Apple notarization ticket.
 If macOS blocks the first launch, verify the download came from this project.
 Use **Control-click → Open** where available, or follow
 [Apple's guidance for opening a trusted app](https://support.apple.com/en-us/102445).
@@ -100,17 +97,17 @@ permissions unchanged. For a temporary build, run `./scripts/build.sh --check`.
 
 ## One-time setup
 
-Lidless changes a **system-wide** setting. The two permissions below let
+Lidless changes a **system-wide** setting. These permissions let
 any program running as your account switch sleep on or off without asking
 again. On a managed Mac, ask your administrator to review the rule.
 
-**v2.1 preview** — Open the menu-bar cup and choose **Set Up Sleep Access…**
+**v2.1 preview** — Click the menu-bar cup and choose **Set Up Sleep Access…**
 if prompted. Read the explanation, then choose **Continue** to authorize
 the two commands through macOS. Lidless leaves existing rules untouched.
 If you previously gave Lidless unrestricted access to `pmset`, review
 [existing permissions](docs/SECURITY.md#existing-permissions).
 
-**v2.0.0 or manual setup** — Use the following steps if access is missing.
+**v2.0.0 and manual setup**
 
 1. Run `id -un` in Terminal to find your macOS account name.
 2. Use `sudo visudo -f /etc/sudoers.d/lidless` to edit the dedicated rule.
@@ -140,7 +137,7 @@ A steaming cup means awake mode is active. Right-click the cup for quick timers.
 | Change the shortcut | Click **Settings → Shortcut** and press a key with a modifier. Press **Escape** to cancel. |
 
 Settings also include **Launch at login**, **Toggle sound**, and a local
-awake-time counter. Notifications are optional. Timers still work without them.
+weekly awake-time counter. Notifications are optional. Timers still work without them.
 
 ### Safety in the v2.1 preview
 
@@ -155,7 +152,7 @@ sleep. Check the status before packing it away.
 **The app opened but there is no window.** Look for the cup in the menu bar.
 Lidless runs without a Dock icon.
 
-**The switch will not stay on.** Check the battery level and any temperature
+**The switch turns off immediately.** Check the battery level and any temperature
 warning in the panel. Verify the [permission rule](#one-time-setup).
 You can read the current setting without changing it.
 
@@ -177,8 +174,7 @@ sudo /usr/bin/pmset -a disablesleep 0
 
 **Homebrew asks for full Xcode.** Run `brew update` and check
 `brew info anuj-er/tap/lidless`. The current formula builds with the Command Line
-Tools. If Git reports mismatched hash algorithms while cloning the app source,
-download the [source archive](https://github.com/Anuj-er/Lidless/archive/refs/heads/v2.1.zip) instead.
+Tools.
 
 ## Update or uninstall
 

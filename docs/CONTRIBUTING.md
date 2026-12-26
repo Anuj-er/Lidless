@@ -6,33 +6,18 @@ recent Swift toolchain. Apple's Command Line Tools are sufficient.
 
 ## Run the checks
 
-From the project root, run the following command before submitting a change.
+From the project root, run `./scripts/build.sh --check`. This builds a
+temporary app, checks the icon and property list, verifies the ad-hoc
+signature, and runs the self-tests. Your installed app, sleep settings and
+permissions stay unchanged.
 
-```bash
-./scripts/build.sh --check
-```
-
-This builds for the current Mac, packages the icon, checks the property list,
-ad-hoc signs the temporary app, verifies its signature, and runs the self-tests.
-It leaves installed copies, sleep settings, and sudoers untouched.
+For an installed copy, run `./scripts/install.sh`. It backs up any existing
+bundle in `~/Applications`. Set up sleep access in the app on first launch.
 
 The [README logo](../assets/logo.svg) is the source for the app and disk
 icons. After editing it, run `swift scripts/make-icon.swift` from the project
 root to refresh [AppIcon.icns](../assets/AppIcon.icns). Commit both files.
 Open the DMG in Finder to check the app and volume icons at actual size.
-
-For a faster test of the Swift logic alone, run the following commands.
-
-```bash
-mkdir -p build
-swiftc -O main.swift -o build/Lidless
-./build/Lidless --self-test
-```
-
-Use `./scripts/build.sh` without arguments to install a tested app in
-`~/Applications` without configuring sudoers. It backs up an existing bundle.
-The [source installer](../scripts/install.sh) also prints first-launch instructions.
-Permission setup happens inside the app.
 
 Run `./scripts/test-updates.sh --mount` to test the updater with a temporary
 key, including the app on the mounted image. Omit `--mount` if disk attachment
@@ -54,17 +39,15 @@ is unavailable. The test downloads a checksum-pinned Sparkle release.
   [bug reports](https://github.com/Anuj-er/Lidless/issues). Report
   [security concerns](SECURITY.md#reporting-a-vulnerability) privately.
 
-## Project files
+## Project layout
 
-| Path | Purpose |
-| --- | --- |
-| [main.swift](../main.swift) | App lifecycle, power state, timers, UI, and tests |
-| [build.sh](../scripts/build.sh) | Local build, bundle validation, backup, and installation |
-| [install.sh](../scripts/install.sh) and [uninstall.sh](../scripts/uninstall.sh) | Source installation and removal |
-| [Homebrew tap](https://github.com/Anuj-er/homebrew-tap) | Formula and installation notes, maintained separately |
-| [make-dmg.sh](../scripts/make-dmg.sh) | Universal macOS release image |
-| [update-tap.sh](../scripts/update-tap.sh) | Update a formula from a published source archive |
-| [RELEASING.md](RELEASING.md) | Release, verification, and tap maintenance |
+- [main.swift](../main.swift) contains the app and self-tests. Homebrew
+  compiles this one file directly.
+- [assets](../assets/) holds the logo, compiled icon, screenshots and DMG layout.
+- [scripts](../scripts/) contains the build, installer, test and release tools.
+  See the [release guide](RELEASING.md) for packaging and signing.
+- The [Homebrew formula](https://github.com/Anuj-er/homebrew-tap/blob/main/Formula/lidless.rb)
+  lives in a separate repository.
 
 The repository uses SHA-256 Git objects. Keep the tarball download pattern
 in GitHub Actions. A checkout initialized with a different object format

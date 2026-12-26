@@ -84,8 +84,9 @@ the template markers.
 Both workflows use archive downloads because the app repository uses
 SHA-256 Git objects. Avoid introducing `actions/checkout` without testing
 object-format compatibility. The [build workflow](../.github/workflows/build.yml)
-tests the exact commit on pushes to `main` and `v2.1` and pull requests targeting
-`main`. It mounts and tests both images without uploading them. Only the release workflow publishes a DMG.
+tests pushes to `main` and `v2.1` and pull requests targeting `main`.
+It mounts both images and runs the packaged self-tests. Only the release
+workflow publishes a DMG.
 
 ## 3. Refresh Homebrew
 
@@ -106,13 +107,9 @@ It does not commit, push, create a release, or change your installed tap.
 Keep one working formula in the tap. Run `ruby -c ../homebrew-tap/Formula/lidless.rb`
 and review the diff before committing it in the tap repository.
 
-In this workspace, the tap copy is in `./homebrew-tap` and excluded from
-the app's Git tracking. To check it against the current release, run
-`./scripts/update-tap.sh v2.0.0 ./homebrew-tap` from the project root.
-The original v2.0.0 archive contains only the SVG. Include
-`homebrew-tap/assets/AppIcon.icns` with the formula in the separate tap
-repository for that release. Subsequent tags supply the icon from the app
-archive. The update helper resets the formula revision on a version change.
+Keep `assets/AppIcon.icns` in the tap while it supports v2.0.0. That
+source archive contains only the SVG. Later releases include the compiled
+icon. The update helper resets the formula revision when the version changes.
 
 ## 4. Verify distribution
 
