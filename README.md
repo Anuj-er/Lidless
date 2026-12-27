@@ -5,7 +5,7 @@
 <h1 align="center">Lidless</h1>
 
 <p align="center">
-  <strong>Keep your Mac awake with the lid closed.</strong><br>
+  <strong>Keep your Mac awake with the lid closed. A ~1 MB app — free, open source, zero terminal setup.</strong><br>
   Set a timer or keep your Mac awake until a specific app quits.
 </p>
 
